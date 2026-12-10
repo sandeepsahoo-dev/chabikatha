@@ -175,13 +175,30 @@ export async function addWaitlistEntry({ name, email, notifyOnLaunch, preference
 export async function createOrder({
   customerName,
   customerEmail,
+  customerPhone = '',
   shippingAddress,
+  city = '',
+  state = '',
+  pinCode = '',
+  country = 'India',
   items,
+  paymentMethod = 'razorpay',
+  idempotencyKey = '',
   paymentId = '',
   razorpayOrderId = '',
   paymentStatus = 'pending',
-  status = 'Pre-Order Confirmed'
+  orderStatus = 'pending_payment'
 }) {
+  if (idempotencyKey) {
+    if (useMongo) {
+      const existing = await Order.findOne({ idempotencyKey }).lean();
+      if (existing) return { order: existing, duplicate: true };
+    } else {
+      const existing = readLocalDb().orders.find((o) => o.idempotencyKey === idempotencyKey);
+      if (existing) return { order: existing, duplicate: true };
+    }
+  }
+
   const products = await listProducts();
   const productMap = new Map(products.map((p) => [p.slug, p]));
 
@@ -190,47 +207,263 @@ export async function createOrder({
     if (!catalogItem) {
       throw new Error(`Unknown product: ${item.slug}`);
     }
-    const qty = Math.max(1, Number(item.qty) || 1);
+    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
     return {
       slug: catalogItem.slug,
       title: catalogItem.title,
-      price: catalogItem.price,
+      price: Number(catalogItem.price),
       qty
     };
   });
 
+  const quantity = normalizedItems.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = normalizedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingFee = subtotal >= 1499 ? 0 : 99;
-  const total = subtotal + shippingFee;
+  const shippingCharge = subtotal >= 1499 ? 0 : 63;
+  const totalAmount = subtotal + shippingCharge;
   const includesFreeColouringBook = normalizedItems.some(
     (item) => item.slug === 'calendar-2027' || item.slug === 'karma-bundle'
   );
-  const orderNumber = `ND2027-${Math.floor(100000 + Math.random() * 900000)}`;
+  const orderId = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
 
   const payload = {
-    orderNumber,
-    customerName,
-    customerEmail,
-    shippingAddress: shippingAddress || '',
+    orderId,
+    orderNumber: orderId,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    customerName: customerName.trim(),
+    customerEmail: customerEmail.trim().toLowerCase(),
+    customerPhone: customerPhone.trim(),
+    shippingAddress: (shippingAddress || '').trim(),
+    city: city.trim(),
+    state: state.trim(),
+    pinCode: pinCode.trim(),
+    country: country.trim() || 'India',
     items: normalizedItems,
+    quantity,
+    productPrice: normalizedItems[0]?.price || subtotal,
     subtotal,
-    shippingFee,
-    total,
+    shippingCharge,
+    shippingFee: shippingCharge,
+    totalAmount,
+    total: totalAmount,
     includesFreeColouringBook,
+    paymentMethod,
     paymentId,
+    razorpayPaymentId: paymentId,
     razorpayOrderId,
     paymentStatus,
-    status
+    orderStatus,
+    status: orderStatus,
+    paymentScreenshotUrl: '',
+    courierName: '',
+    trackingNumber: '',
+    whatsappNotification: {
+      adminNotified: false,
+      adminError: '',
+      customerNotified: false,
+      shippingNotified: false
+    }
   };
 
   if (useMongo) {
-    return Order.create(payload);
+    const created = await Order.create(payload);
+    return { order: created.toObject(), duplicate: false };
   }
   const db = readLocalDb();
   const record = { _id: `ord_${Date.now()}`, ...payload, createdAt: new Date().toISOString() };
   db.orders.push(record);
   writeLocalDb(db);
-  return record;
+  return { order: record, duplicate: false };
+}
+
+export async function getOrderByOrderId(orderId) {
+  if (useMongo) {
+    return Order.findOne({ orderId }).lean();
+  }
+  return readLocalDb().orders.find((o) => o.orderId === orderId || o.orderNumber === orderId) || null;
+}
+
+export async function getOrderByIdOrOrderId(id) {
+  if (useMongo) {
+    return Order.findOne({ $or: [{ orderId: id }, ...(id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])] }).lean();
+  }
+  return readLocalDb().orders.find((o) => o.orderId === id || o._id === id) || null;
+}
+
+export async function setOrderRazorpayId(orderId, razorpayOrderId) {
+  if (useMongo) {
+    return Order.findOneAndUpdate({ orderId }, { $set: { razorpayOrderId } }, { new: true }).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => o.orderId === orderId);
+  if (idx === -1) return null;
+  db.orders[idx].razorpayOrderId = razorpayOrderId;
+  writeLocalDb(db);
+  return db.orders[idx];
+}
+
+export async function markOrderPaid({ orderId, razorpayOrderId, razorpayPaymentId }) {
+  const filter = orderId ? { orderId } : { razorpayOrderId };
+  if (useMongo) {
+    const existing = await Order.findOne(filter).lean();
+    if (!existing) return null;
+    if (existing.paymentStatus === 'paid') {
+      return { order: existing, alreadyPaid: true };
+    }
+    const updated = await Order.findOneAndUpdate(
+      filter,
+      {
+        $set: {
+          paymentStatus: 'paid',
+          orderStatus: existing.orderStatus === 'pending_payment' ? 'confirmed' : existing.orderStatus,
+          status: existing.orderStatus === 'pending_payment' ? 'confirmed' : existing.orderStatus,
+          razorpayPaymentId,
+          paymentId: razorpayPaymentId,
+          ...(razorpayOrderId ? { razorpayOrderId } : {})
+        }
+      },
+      { new: true }
+    ).lean();
+    return { order: updated, alreadyPaid: false };
+  }
+
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => (orderId ? o.orderId === orderId : o.razorpayOrderId === razorpayOrderId));
+  if (idx === -1) return null;
+  if (db.orders[idx].paymentStatus === 'paid') {
+    return { order: db.orders[idx], alreadyPaid: true };
+  }
+  const nextStatus = db.orders[idx].orderStatus === 'pending_payment' ? 'confirmed' : db.orders[idx].orderStatus;
+  db.orders[idx] = {
+    ...db.orders[idx],
+    paymentStatus: 'paid',
+    orderStatus: nextStatus,
+    status: nextStatus,
+    razorpayPaymentId,
+    paymentId: razorpayPaymentId,
+    ...(razorpayOrderId ? { razorpayOrderId } : {})
+  };
+  writeLocalDb(db);
+  return { order: db.orders[idx], alreadyPaid: false };
+}
+
+export async function markOrderPaymentFailed({ orderId, razorpayOrderId }) {
+  const filter = orderId ? { orderId } : { razorpayOrderId };
+  if (useMongo) {
+    const existing = await Order.findOne(filter).lean();
+    if (!existing || existing.paymentStatus === 'paid') return existing;
+    return Order.findOneAndUpdate(filter, { $set: { paymentStatus: 'failed' } }, { new: true }).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => (orderId ? o.orderId === orderId : o.razorpayOrderId === razorpayOrderId));
+  if (idx === -1 || db.orders[idx].paymentStatus === 'paid') return db.orders[idx] || null;
+  db.orders[idx].paymentStatus = 'failed';
+  writeLocalDb(db);
+  return db.orders[idx];
+}
+
+export async function markOrderManualUpi(orderId, screenshotUrl) {
+  if (useMongo) {
+    return Order.findOneAndUpdate(
+      { orderId },
+      {
+        $set: {
+          paymentMethod: 'manual_upi',
+          paymentStatus: 'awaiting_manual_verification',
+          paymentScreenshotUrl: screenshotUrl
+        }
+      },
+      { new: true }
+    ).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => o.orderId === orderId);
+  if (idx === -1) return null;
+  db.orders[idx].paymentMethod = 'manual_upi';
+  db.orders[idx].paymentStatus = 'awaiting_manual_verification';
+  db.orders[idx].paymentScreenshotUrl = screenshotUrl;
+  writeLocalDb(db);
+  return db.orders[idx];
+}
+
+export async function updateWhatsAppStatus(orderId, patch) {
+  if (useMongo) {
+    const setObj = {};
+    for (const [k, v] of Object.entries(patch)) {
+      setObj[`whatsappNotification.${k}`] = v;
+    }
+    return Order.findOneAndUpdate({ orderId }, { $set: setObj }, { new: true }).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => o.orderId === orderId);
+  if (idx === -1) return null;
+  db.orders[idx].whatsappNotification = { ...(db.orders[idx].whatsappNotification || {}), ...patch };
+  writeLocalDb(db);
+  return db.orders[idx];
+}
+
+export async function listAllOrders() {
+  if (useMongo) {
+    return Order.find().sort({ createdAt: -1 }).lean();
+  }
+  return [...readLocalDb().orders].reverse();
+}
+
+export function computeOrderStats(orders) {
+  return {
+    totalOrders: orders.length,
+    paidOrders: orders.filter((o) => o.paymentStatus === 'paid').length,
+    pendingPayments: orders.filter(
+      (o) => o.paymentStatus === 'pending' || o.paymentStatus === 'awaiting_manual_verification'
+    ).length,
+    totalRevenue: orders
+      .filter((o) => o.paymentStatus === 'paid')
+      .reduce((sum, o) => sum + (Number(o.totalAmount ?? o.total) || 0), 0),
+    shippedOrders: orders.filter((o) => o.orderStatus === 'shipped').length,
+    deliveredOrders: orders.filter((o) => o.orderStatus === 'delivered').length
+  };
+}
+
+export async function updateOrderStatusAndShipping(id, { orderStatus, paymentStatus, courierName, trackingNumber }) {
+  const clean = {};
+  if (orderStatus) {
+    clean.orderStatus = orderStatus;
+    clean.status = orderStatus;
+  }
+  if (paymentStatus) clean.paymentStatus = paymentStatus;
+  if (courierName !== undefined) clean.courierName = courierName;
+  if (trackingNumber !== undefined) clean.trackingNumber = trackingNumber;
+
+  if (useMongo) {
+    return Order.findOneAndUpdate(
+      { $or: [{ orderId: id }, ...(id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])] },
+      { $set: clean },
+      { new: true }
+    ).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.orders.findIndex((o) => o.orderId === id || o._id === id);
+  if (idx === -1) return null;
+  db.orders[idx] = { ...db.orders[idx], ...clean };
+  writeLocalDb(db);
+  return db.orders[idx];
+}
+
+export async function trackOrder(orderId, phone) {
+  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!cleanPhone) return null;
+  const order = await getOrderByOrderId(orderId.trim());
+  if (!order) return null;
+  const orderPhone = String(order.customerPhone || '').replace(/\D/g, '').slice(-10);
+  if (!orderPhone || orderPhone !== cleanPhone) return false;
+  return {
+    orderId: order.orderId,
+    productName: (order.items || []).map((i) => `${i.title} (x${i.qty})`).join(', '),
+    paymentStatus: order.paymentStatus,
+    orderStatus: order.orderStatus,
+    courierName: order.courierName || '',
+    trackingNumber: order.trackingNumber || '',
+    orderDate: order.createdAt
+  };
 }
 
 export async function findOrdersByEmail(email) {

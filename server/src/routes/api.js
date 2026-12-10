@@ -4,18 +4,31 @@ import Razorpay from 'razorpay';
 import {
   addProductReview,
   addWaitlistEntry,
+  computeOrderStats,
   createContactMessage,
   createOrder,
   createProduct,
   deleteProduct,
   findOrdersByEmail,
+  getOrderByIdOrOrderId,
+  getOrderByOrderId,
   getProductBySlug,
   getWaitlistStats,
   isMongoActive,
   joinSecretClub,
+  listAllOrders,
   listProducts,
-  updateProduct
+  markOrderManualUpi,
+  markOrderPaid,
+  markOrderPaymentFailed,
+  setOrderRazorpayId,
+  trackOrder,
+  updateOrderStatusAndShipping,
+  updateProduct,
+  updateWhatsAppStatus
 } from '../store.js';
+import { notifyAdminNewOrder, notifyCustomerShipping } from '../services/whatsapp.js';
+import { uploadScreenshotToCloudinary, validateScreenshotDataUrl } from '../services/cloudinary.js';
 
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'Sandeep2274';
 
@@ -193,7 +206,75 @@ router.post('/secret-club', async (req, res, next) => {
   }
 });
 
-router.post('/payments/razorpay/order', async (req, res, next) => {
+async function triggerAdminWhatsAppOnce(order) {
+  if (!order || order.whatsappNotification?.adminNotified) return;
+  const result = await notifyAdminNewOrder(order);
+  await updateWhatsAppStatus(order.orderId, {
+    adminNotified: result.sent,
+    ...(result.sent ? { adminNotifiedAt: new Date().toISOString() } : {}),
+    adminError: result.error || ''
+  });
+}
+
+// 1. Order Creation (pending_payment)
+router.post('/orders', async (req, res, next) => {
+  try {
+    const {
+      customerName,
+      customerEmail,
+      customerPhone,
+      shippingAddress,
+      city,
+      state,
+      pinCode,
+      country,
+      items,
+      paymentMethod,
+      idempotencyKey
+    } = req.body || {};
+
+    if (!customerName?.trim() || !customerEmail?.trim() || !customerPhone?.trim()) {
+      return res.status(400).json({ error: 'Customer name, email, and phone number are required.' });
+    }
+    const cleanPhone = customerPhone.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit phone number.' });
+    }
+    if (!shippingAddress?.trim() || !city?.trim() || !state?.trim() || !pinCode?.trim()) {
+      return res.status(400).json({ error: 'Full address, city, state, and PIN code are required.' });
+    }
+    if (!/^\d{6}$/.test(pinCode.trim())) {
+      return res.status(400).json({ error: 'Please enter a valid 6-digit PIN code.' });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'At least one product item is required.' });
+    }
+
+    const { order, duplicate } = await createOrder({
+      customerName,
+      customerEmail,
+      customerPhone,
+      shippingAddress,
+      city,
+      state,
+      pinCode,
+      country,
+      items,
+      paymentMethod: paymentMethod === 'manual_upi' ? 'manual_upi' : 'razorpay',
+      idempotencyKey
+    });
+
+    res.status(duplicate ? 200 : 201).json({ order, duplicate });
+  } catch (err) {
+    if (err.message?.startsWith('Unknown product')) {
+      return res.status(400).json({ error: err.message });
+    }
+    next(err);
+  }
+});
+
+// 2. Create Razorpay Order for existing pending_payment order
+router.post('/payment/create-order', async (req, res, next) => {
   try {
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -203,58 +284,46 @@ router.post('/payments/razorpay/order', async (req, res, next) => {
       });
     }
 
-    const { items } = req.body || {};
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Cart items are required.' });
+    const { orderId } = req.body || {};
+    if (!orderId) return res.status(400).json({ error: 'orderId is required.' });
+
+    const order = await getOrderByOrderId(orderId);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.paymentStatus === 'paid') {
+      return res.status(400).json({ error: 'Order is already paid.' });
     }
 
-    const products = await listProducts();
-    const productMap = new Map(products.map((p) => [p.slug, p]));
-    let subtotal = 0;
-    for (const item of items) {
-      const prod = productMap.get(item.slug);
-      if (!prod) return res.status(400).json({ error: `Unknown product: ${item.slug}` });
-      subtotal += prod.price * Math.max(1, Number(item.qty) || 1);
-    }
-
-    const delivery = subtotal >= 1499 ? 0 : 63;
-    const amountPaise = Math.round((subtotal + delivery) * 100);
-
+    const amountPaise = Math.round(Number(order.totalAmount ?? order.total) * 100);
     const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
     const rzpOrder = await razorpay.orders.create({
       amount: amountPaise,
       currency: 'INR',
-      receipt: `rcpt_${Date.now()}`
+      receipt: order.orderId
     });
+
+    await setOrderRazorpayId(order.orderId, rzpOrder.id);
 
     res.json({
       orderId: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
-      keyId
+      keyId,
+      appOrderId: order.orderId
     });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/payments/razorpay/verify', async (req, res, next) => {
+// 3. Verify Razorpay Payment Signature (HMAC-SHA256, idempotent)
+router.post('/payment/verify', async (req, res, next) => {
   try {
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keySecret) {
       return res.status(503).json({ error: 'Razorpay secret is not configured.' });
     }
 
-    const {
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      customerName,
-      customerEmail,
-      shippingAddress,
-      items
-    } = req.body || {};
-
+    const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ error: 'Missing Razorpay verification fields.' });
     }
@@ -265,21 +334,171 @@ router.post('/payments/razorpay/verify', async (req, res, next) => {
       .digest('hex');
 
     if (expectedSig !== razorpay_signature) {
+      if (orderId || razorpay_order_id) {
+        await markOrderPaymentFailed({ orderId, razorpayOrderId: razorpay_order_id });
+      }
       return res.status(400).json({ error: 'Invalid Razorpay payment signature.' });
     }
 
-    const order = await createOrder({
-      customerName,
-      customerEmail,
-      shippingAddress,
-      items,
-      paymentId: razorpay_payment_id,
+    const result = await markOrderPaid({
+      orderId,
       razorpayOrderId: razorpay_order_id,
-      paymentStatus: 'paid',
-      status: 'Paid (Razorpay)'
+      razorpayPaymentId: razorpay_payment_id
+    });
+    if (!result) return res.status(404).json({ error: 'Order not found.' });
+
+    if (!result.alreadyPaid) {
+      await triggerAdminWhatsAppOnce(result.order);
+    }
+
+    res.json({ order: result.order, alreadyPaid: result.alreadyPaid });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 4. Razorpay Webhook (rawBody signature verification, idempotent)
+router.post('/payment/webhook', async (req, res, next) => {
+  try {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const signature = req.headers['x-razorpay-signature'];
+    if (!webhookSecret || !signature || !req.rawBody) {
+      return res.status(400).json({ error: 'Webhook secret or signature missing.' });
+    }
+
+    const expectedSig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(req.rawBody)
+      .digest('hex');
+
+    if (expectedSig !== signature) {
+      return res.status(400).json({ error: 'Invalid webhook signature.' });
+    }
+
+    const event = req.body?.event;
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    const orderEntity = req.body?.payload?.order?.entity;
+    const rzpOrderId = paymentEntity?.order_id || orderEntity?.id;
+    const rzpPaymentId = paymentEntity?.id || '';
+
+    if (event === 'payment.captured' || event === 'order.paid') {
+      const result = await markOrderPaid({
+        razorpayOrderId: rzpOrderId,
+        razorpayPaymentId: rzpPaymentId
+      });
+      if (result && !result.alreadyPaid) {
+        await triggerAdminWhatsAppOnce(result.order);
+      }
+    } else if (event === 'payment.failed') {
+      await markOrderPaymentFailed({ razorpayOrderId: rzpOrderId });
+    }
+
+    res.json({ received: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 5. Optional Manual UPI Screenshot Upload (Cloudinary)
+router.post('/payment/manual-upi', async (req, res, next) => {
+  try {
+    const { orderId, screenshotDataUrl } = req.body || {};
+    if (!orderId || !screenshotDataUrl) {
+      return res.status(400).json({ error: 'orderId and screenshotDataUrl are required.' });
+    }
+
+    const validation = validateScreenshotDataUrl(screenshotDataUrl);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const url = await uploadScreenshotToCloudinary(screenshotDataUrl);
+    const updated = await markOrderManualUpi(orderId, url);
+    if (!updated) return res.status(404).json({ error: 'Order not found.' });
+
+    res.json({ order: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 6. Customer Order Tracking (Order ID + Registered Phone)
+router.get('/orders/track/:orderId', async (req, res, next) => {
+  try {
+    const { phone } = req.query;
+    if (!phone) {
+      return res.status(400).json({ error: 'Registered phone number is required.' });
+    }
+    const tracking = await trackOrder(req.params.orderId, String(phone));
+    if (tracking === null) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (tracking === false) {
+      return res.status(403).json({ error: 'Phone number does not match this Order ID.' });
+    }
+    res.json({ tracking });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/orders/my-orders', async (req, res, next) => {
+  try {
+    const email = String(req.query.email || '').trim();
+    if (!email) return res.status(400).json({ error: 'Email is required.' });
+    const orders = await findOrdersByEmail(email);
+    res.json({ orders });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 7. Admin Orders Dashboard APIs
+router.get('/admin/orders', requireAdmin, async (_req, res, next) => {
+  try {
+    const orders = await listAllOrders();
+    const stats = computeOrderStats(orders);
+    res.json({ orders, stats });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/orders/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const order = await getOrderByIdOrOrderId(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ order });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/admin/orders/:id/status', requireAdmin, async (req, res, next) => {
+  try {
+    const { orderStatus, paymentStatus, courierName, trackingNumber } = req.body || {};
+    const before = await getOrderByIdOrOrderId(req.params.id);
+    if (!before) return res.status(404).json({ error: 'Order not found.' });
+
+    const updated = await updateOrderStatusAndShipping(req.params.id, {
+      orderStatus,
+      paymentStatus,
+      courierName,
+      trackingNumber
     });
 
-    res.status(201).json({ order });
+    if (paymentStatus === 'paid' && before.paymentStatus !== 'paid') {
+      await triggerAdminWhatsAppOnce(updated);
+    }
+
+    if (orderStatus === 'shipped' && before.orderStatus !== 'shipped') {
+      const shipRes = await notifyCustomerShipping(updated);
+      if (shipRes.sent) {
+        await updateWhatsAppStatus(updated.orderId, { shippingNotified: true });
+      }
+    }
+
+    res.json({ order: updated });
   } catch (err) {
     next(err);
   }

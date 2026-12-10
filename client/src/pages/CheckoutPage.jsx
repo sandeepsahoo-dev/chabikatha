@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { API_BASE } from '../apiBase.js';
 
@@ -31,11 +31,22 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [paymentMode, setPaymentMode] = useState('razorpay');
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState('');
+  const idempotencyRef = useRef(`idem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
   const delivery = cart.length > 0 ? 63 : 0;
   const total = subtotal + delivery;
   const igst = total * 0.1525;
+
+  function handleScreenshotChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setScreenshotDataUrl(String(reader.result));
+    reader.readAsDataURL(file);
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -43,37 +54,93 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
       setError('Your cart is empty.');
       return;
     }
+    const cleanPhone = form.phone.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      setError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (!/^\d{6}$/.test(form.zip.trim())) {
+      setError('Please enter a valid 6-digit PIN code.');
+      return;
+    }
+    if (paymentMode === 'manual_upi' && !screenshotDataUrl) {
+      setError('Please upload your UPI payment screenshot.');
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
     const customerName = `${form.firstName} ${form.lastName}`.trim();
     const customerEmail = form.email.trim();
-    const shippingAddress = `${form.address}, ${form.city}, ${form.region} ${form.zip}, ${form.country}`;
     const items = cart.map((item) => ({ slug: item.slug, qty: item.qty }));
 
     try {
+      // Step 1: Create pending_payment order in MongoDB (idempotent)
+      const createRes = await fetch(`${API_BASE}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName,
+          customerEmail,
+          customerPhone: form.phone.trim(),
+          shippingAddress: form.address.trim(),
+          city: form.city.trim(),
+          state: form.region,
+          pinCode: form.zip.trim(),
+          country: form.country,
+          items,
+          paymentMethod: paymentMode,
+          idempotencyKey: idempotencyRef.current
+        })
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok) {
+        throw new Error(createData.error || 'Could not create order.');
+      }
+      const appOrder = createData.order;
+
+      // Optional Manual UPI flow
+      if (paymentMode === 'manual_upi') {
+        const upiRes = await fetch(`${API_BASE}/api/payment/manual-upi`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: appOrder.orderId,
+            screenshotDataUrl
+          })
+        });
+        const upiData = await upiRes.json();
+        if (!upiRes.ok) {
+          throw new Error(upiData.error || 'Could not upload payment screenshot.');
+        }
+        onOrderCreated(upiData.order);
+        return;
+      }
+
+      // Step 2: Razorpay Standard Checkout
       const loaded = await loadRazorpayScript();
       if (!loaded) {
         throw new Error('Could not load Razorpay Checkout. Check your internet connection.');
       }
 
-      const orderRes = await fetch(`${API_BASE}/api/payments/razorpay/order`, {
+      const rzpOrderRes = await fetch(`${API_BASE}/api/payment/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items })
+        body: JSON.stringify({ orderId: appOrder.orderId })
       });
-      const orderData = await orderRes.json();
-      if (!orderRes.ok) {
-        throw new Error(orderData.error || 'Could not initiate Razorpay order.');
+      const rzpOrderData = await rzpOrderRes.json();
+      if (!rzpOrderRes.ok) {
+        throw new Error(rzpOrderData.error || 'Could not initiate Razorpay order.');
       }
 
       const options = {
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency,
+        key: rzpOrderData.keyId,
+        amount: rzpOrderData.amount,
+        currency: rzpOrderData.currency,
         name: 'ChhabiKatha',
-        description: '2027 Calendar & Dukaan Pre-Order',
-        order_id: orderData.orderId,
+        description: `Order ${appOrder.orderId}`,
+        order_id: rzpOrderData.orderId,
         prefill: {
           name: customerName,
           email: customerEmail,
@@ -82,15 +149,12 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
         theme: { color: '#1b4d89' },
         handler: async (response) => {
           try {
-            const verifyRes = await fetch(`${API_BASE}/api/payments/razorpay/verify`, {
+            const verifyRes = await fetch(`${API_BASE}/api/payment/verify`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                ...response,
-                customerName,
-                customerEmail,
-                shippingAddress,
-                items
+                orderId: appOrder.orderId,
+                ...response
               })
             });
             const verifyData = await verifyRes.json();
@@ -110,6 +174,10 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
       };
 
       const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (resp) => {
+        setError(resp?.error?.description || 'Payment failed. Please try again.');
+        setSubmitting(false);
+      });
       rzp.open();
     } catch (err) {
       setError(err.message);
@@ -238,6 +306,34 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
               onChange={(e) => setForm((f) => ({ ...f, zip: e.target.value }))}
             />
           </label>
+
+          <div style={{ margin: '12px 0', display: 'flex', gap: '16px', fontSize: '13px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="paymentMode"
+                checked={paymentMode === 'razorpay'}
+                onChange={() => setPaymentMode('razorpay')}
+              />
+              <span>Razorpay (UPI / Cards / NetBanking)</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="paymentMode"
+                checked={paymentMode === 'manual_upi'}
+                onChange={() => setPaymentMode('manual_upi')}
+              />
+              <span>Manual UPI Screenshot</span>
+            </label>
+          </div>
+
+          {paymentMode === 'manual_upi' && (
+            <label className="chk-field">
+              <span>Upload UPI Payment Screenshot (JPG, PNG, WebP) *</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleScreenshotChange} />
+            </label>
+          )}
 
           {error && <p style={{ color: '#b42318', fontSize: '13px', margin: '4px 0' }}>{error}</p>}
 

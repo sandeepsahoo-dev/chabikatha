@@ -12,19 +12,57 @@ const orderItemSchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
-    orderNumber: { type: String, required: true, unique: true },
+    orderId: { type: String, required: true, unique: true, index: true },
+    orderNumber: { type: String, index: true },
+    idempotencyKey: { type: String, unique: true, sparse: true },
     customerName: { type: String, required: true, trim: true },
-    customerEmail: { type: String, required: true, trim: true, lowercase: true },
-    shippingAddress: { type: String, default: '' },
+    customerEmail: { type: String, required: true, trim: true, lowercase: true, index: true },
+    customerPhone: { type: String, required: true, trim: true, index: true },
+    shippingAddress: { type: String, required: true, trim: true },
+    city: { type: String, required: true, trim: true },
+    state: { type: String, required: true, trim: true },
+    pinCode: { type: String, required: true, trim: true },
+    country: { type: String, default: 'India' },
     items: { type: [orderItemSchema], required: true },
+    quantity: { type: Number, required: true, min: 1 },
+    productPrice: { type: Number, required: true },
     subtotal: { type: Number, required: true },
+    shippingCharge: { type: Number, required: true },
     shippingFee: { type: Number, required: true },
+    totalAmount: { type: Number, required: true },
     total: { type: Number, required: true },
     includesFreeColouringBook: { type: Boolean, default: false },
+    paymentMethod: {
+      type: String,
+      enum: ['razorpay', 'manual_upi'],
+      default: 'razorpay'
+    },
+    razorpayOrderId: { type: String, default: '', index: true },
+    razorpayPaymentId: { type: String, default: '', index: true },
     paymentId: { type: String, default: '' },
-    razorpayOrderId: { type: String, default: '' },
-    paymentStatus: { type: String, default: 'pending' },
-    status: { type: String, default: 'Pre-Order Confirmed' }
+    paymentScreenshotUrl: { type: String, default: '' },
+    paymentStatus: {
+      type: String,
+      enum: ['pending', 'paid', 'failed', 'refunded', 'awaiting_manual_verification'],
+      default: 'pending',
+      index: true
+    },
+    orderStatus: {
+      type: String,
+      enum: ['pending_payment', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
+      default: 'pending_payment',
+      index: true
+    },
+    status: { type: String, default: 'pending_payment' },
+    courierName: { type: String, default: '' },
+    trackingNumber: { type: String, default: '' },
+    whatsappNotification: {
+      adminNotified: { type: Boolean, default: false },
+      adminNotifiedAt: { type: Date },
+      adminError: { type: String, default: '' },
+      customerNotified: { type: Boolean, default: false },
+      shippingNotified: { type: Boolean, default: false }
+    }
   },
   { timestamps: true }
 );

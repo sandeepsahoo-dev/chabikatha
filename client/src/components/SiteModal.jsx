@@ -52,8 +52,9 @@ export default function SiteModal({
 }) {
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [secretEmail, setSecretEmail] = useState('');
-  const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupOrders, setLookupOrders] = useState(null);
+  const [lookupOrderId, setLookupOrderId] = useState('');
+  const [lookupPhone, setLookupPhone] = useState('');
+  const [trackedOrder, setTrackedOrder] = useState(null);
   const [busy, setBusy] = useState(false);
 
   if (!modalState) return null;
@@ -106,11 +107,16 @@ export default function SiteModal({
   async function handleLookupSubmit(e) {
     e.preventDefault();
     setBusy(true);
+    setTrackedOrder(null);
     try {
-      const res = await fetch(`${API_BASE}/api/orders/lookup?email=${encodeURIComponent(lookupEmail.trim())}`);
+      const res = await fetch(
+        `${API_BASE}/api/orders/track/${encodeURIComponent(lookupOrderId.trim())}?phone=${encodeURIComponent(
+          lookupPhone.trim()
+        )}`
+      );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Lookup failed.');
-      setLookupOrders(data.orders || []);
+      if (!res.ok) throw new Error(data.error || 'Could not find order.');
+      setTrackedOrder(data.tracking);
     } catch (err) {
       onToast(err.message);
     } finally {
@@ -294,34 +300,41 @@ export default function SiteModal({
 
           {type === 'account' && (
             <>
-              <p style={{ marginTop: 0 }}>Track your 2027 Calendar pre-orders by entering your order email:</p>
+              <p style={{ marginTop: 0 }}>Track your order by entering your Order ID and registered phone number:</p>
               <form className="modal-form" onSubmit={handleLookupSubmit}>
                 <input
-                  type="email"
-                  placeholder="Order email address"
-                  value={lookupEmail}
-                  onChange={(e) => setLookupEmail(e.target.value)}
+                  type="text"
+                  placeholder="Order ID (e.g. ORD-12345)"
+                  value={lookupOrderId}
+                  onChange={(e) => setLookupOrderId(e.target.value)}
+                  required
+                />
+                <input
+                  type="tel"
+                  placeholder="Registered Phone Number"
+                  value={lookupPhone}
+                  onChange={(e) => setLookupPhone(e.target.value)}
                   required
                 />
                 <button type="submit" className="product-add-btn" disabled={busy}>
-                  {busy ? 'Checking...' : 'Check Order Status'}
+                  {busy ? 'Tracking...' : 'Track Order'}
                 </button>
               </form>
-              {lookupOrders !== null && (
-                <div style={{ marginTop: '14px' }}>
-                  {lookupOrders.length === 0 ? (
-                    <p style={{ fontSize: '13px' }}>No pre-orders found for that email yet.</p>
-                  ) : (
-                    lookupOrders.map((ord) => (
-                      <div key={ord.orderNumber} className="order-card">
-                        <strong>{ord.orderNumber}</strong> — {ord.status}
-                        <p style={{ margin: '4px 0 0', fontSize: '13px' }}>
-                          Total: {formatINR(ord.total)}{' '}
-                          {ord.includesFreeColouringBook ? '(Includes Free Colouring Book!)' : ''}
-                        </p>
-                      </div>
-                    ))
+              {trackedOrder && (
+                <div className="order-card" style={{ marginTop: '14px' }}>
+                  <p style={{ margin: '0 0 6px' }}><strong>Order ID:</strong> {trackedOrder.orderId}</p>
+                  <p style={{ margin: '0 0 6px' }}><strong>Product:</strong> {trackedOrder.productName}</p>
+                  <p style={{ margin: '0 0 6px' }}><strong>Payment Status:</strong> {trackedOrder.paymentStatus}</p>
+                  <p style={{ margin: '0 0 6px' }}><strong>Order Status:</strong> {trackedOrder.orderStatus}</p>
+                  {trackedOrder.courierName && (
+                    <p style={{ margin: '0 0 6px' }}><strong>Courier:</strong> {trackedOrder.courierName}</p>
                   )}
+                  {trackedOrder.trackingNumber && (
+                    <p style={{ margin: '0 0 6px' }}><strong>Tracking Number:</strong> {trackedOrder.trackingNumber}</p>
+                  )}
+                  <p style={{ margin: 0, fontSize: '12px', color: '#466184' }}>
+                    Ordered on: {trackedOrder.orderDate ? new Date(trackedOrder.orderDate).toLocaleDateString() : '-'}
+                  </p>
                 </div>
               )}
             </>
