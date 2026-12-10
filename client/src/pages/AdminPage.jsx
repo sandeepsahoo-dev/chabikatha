@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE } from '../apiBase.js';
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -32,7 +33,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
     e.preventDefault();
     setAuthError('');
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch(`${API_BASE}/api/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput })
@@ -97,7 +98,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const url = editingSlug ? `/api/admin/products/${editingSlug}` : '/api/admin/products';
+      const url = editingSlug ? `${API_BASE}/api/admin/products/${editingSlug}` : `${API_BASE}/api/admin/products`;
       const method = editingSlug ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
@@ -126,7 +127,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
   async function handleDelete(slug) {
     if (!window.confirm('Delete this product?')) return;
     try {
-      const res = await fetch(`/api/admin/products/${slug}`, {
+      const res = await fetch(`${API_BASE}/api/admin/products/${slug}`, {
         method: 'DELETE',
         headers: { 'x-admin-passcode': adminCode }
       });

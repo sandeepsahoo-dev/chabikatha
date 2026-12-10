@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE } from '../apiBase.js';
 
 function formatRs(val) {
   return `₹${val.toFixed(2)}`;
@@ -34,7 +35,7 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
     setSubmitting(true);
     setError('');
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(`${API_BASE}/api/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

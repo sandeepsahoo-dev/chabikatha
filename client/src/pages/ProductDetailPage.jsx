@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { API_BASE } from '../apiBase.js';
 
 export default function ProductDetailPage({ products, onAddToCart, onToast }) {
   const { slug } = useParams();
@@ -10,7 +11,7 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
 
   useEffect(() => {
     let ignore = false;
-    fetch(`/api/products/${slug}`)
+    fetch(`${API_BASE}/api/products/${slug}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!ignore && data?.product) setProduct(data.product);
@@ -26,7 +27,7 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
     if (!reviewForm.author.trim() || !reviewForm.comment.trim()) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/products/${slug}/reviews`, {
+      const res = await fetch(`${API_BASE}/api/products/${slug}/reviews`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(reviewForm)

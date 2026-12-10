@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_BASE } from '../apiBase.js';
 
 const POLICY_MAP = {
   about: {
@@ -64,7 +65,7 @@ export default function SiteModal({
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(`${API_BASE}/api/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(contactForm)
@@ -85,7 +86,7 @@ export default function SiteModal({
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch('/api/secret-club', {
+      const res = await fetch(`${API_BASE}/api/secret-club`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: secretEmail })
@@ -106,7 +107,7 @@ export default function SiteModal({
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await fetch(`/api/orders/lookup?email=${encodeURIComponent(lookupEmail.trim())}`);
+      const res = await fetch(`${API_BASE}/api/orders/lookup?email=${encodeURIComponent(lookupEmail.trim())}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Lookup failed.');
       setLookupOrders(data.orders || []);

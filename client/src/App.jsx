@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { API_BASE } from './apiBase.js';
 import AnnouncementBar from './components/AnnouncementBar.jsx';
 import Header from './components/Header.jsx';
 import MarqueeStrip from './components/MarqueeStrip.jsx';
@@ -52,7 +53,7 @@ export default function App() {
 
   async function refreshProducts() {
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch(`${API_BASE}/api/products`);
       if (!res.ok) return;
       const data = await res.json();
       if (data?.products?.length) setProducts(data.products);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_BASE } from '../apiBase.js';
 
 export default function ColouringBookSection({ onSuccess }) {
   const [name, setName] = useState('');
@@ -18,7 +19,7 @@ export default function ColouringBookSection({ onSuccess }) {
     setSubmitting(true);
     setFeedback('');
     try {
-      const res = await fetch('/api/waitlist', {
+      const res = await fetch(`${API_BASE}/api/waitlist`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
