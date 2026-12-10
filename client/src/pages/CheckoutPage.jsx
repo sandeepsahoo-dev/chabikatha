@@ -6,6 +6,17 @@ function formatRs(val) {
   return `₹${val.toFixed(2)}`;
 }
 
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
   const [form, setForm] = useState({
     email: '',
@@ -34,23 +45,74 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
     }
     setSubmitting(true);
     setError('');
+
+    const customerName = `${form.firstName} ${form.lastName}`.trim();
+    const customerEmail = form.email.trim();
+    const shippingAddress = `${form.address}, ${form.city}, ${form.region} ${form.zip}, ${form.country}`;
+    const items = cart.map((item) => ({ slug: item.slug, qty: item.qty }));
+
     try {
-      const res = await fetch(`${API_BASE}/api/orders`, {
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        throw new Error('Could not load Razorpay Checkout. Check your internet connection.');
+      }
+
+      const orderRes = await fetch(`${API_BASE}/api/payments/razorpay/order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: `${form.firstName} ${form.lastName}`.trim(),
-          customerEmail: form.email.trim(),
-          shippingAddress: `${form.address}, ${form.city}, ${form.region} ${form.zip}, ${form.country}`,
-          items: cart.map((item) => ({ slug: item.slug, qty: item.qty }))
-        })
+        body: JSON.stringify({ items })
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Checkout failed.');
-      onOrderCreated(data.order);
+      const orderData = await orderRes.json();
+      if (!orderRes.ok) {
+        throw new Error(orderData.error || 'Could not initiate Razorpay order.');
+      }
+
+      const options = {
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: 'ChhabiKatha',
+        description: '2027 Calendar & Dukaan Pre-Order',
+        order_id: orderData.orderId,
+        prefill: {
+          name: customerName,
+          email: customerEmail,
+          contact: form.phone.trim()
+        },
+        theme: { color: '#1b4d89' },
+        handler: async (response) => {
+          try {
+            const verifyRes = await fetch(`${API_BASE}/api/payments/razorpay/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ...response,
+                customerName,
+                customerEmail,
+                shippingAddress,
+                items
+              })
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+              throw new Error(verifyData.error || 'Payment verification failed.');
+            }
+            onOrderCreated(verifyData.order);
+          } catch (err) {
+            setError(err.message);
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setSubmitting(false)
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
     } catch (err) {
       setError(err.message);
-    } finally {
       setSubmitting(false);
     }
   }

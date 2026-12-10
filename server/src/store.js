@@ -172,7 +172,16 @@ export async function addWaitlistEntry({ name, email, notifyOnLaunch, preference
   return entry;
 }
 
-export async function createOrder({ customerName, customerEmail, shippingAddress, items }) {
+export async function createOrder({
+  customerName,
+  customerEmail,
+  shippingAddress,
+  items,
+  paymentId = '',
+  razorpayOrderId = '',
+  paymentStatus = 'pending',
+  status = 'Pre-Order Confirmed'
+}) {
   const products = await listProducts();
   const productMap = new Map(products.map((p) => [p.slug, p]));
 
@@ -208,7 +217,10 @@ export async function createOrder({ customerName, customerEmail, shippingAddress
     shippingFee,
     total,
     includesFreeColouringBook,
-    status: 'Pre-Order Confirmed'
+    paymentId,
+    razorpayOrderId,
+    paymentStatus,
+    status
   };
 
   if (useMongo) {

@@ -21,6 +21,9 @@ const orderSchema = new mongoose.Schema(
     shippingFee: { type: Number, required: true },
     total: { type: Number, required: true },
     includesFreeColouringBook: { type: Boolean, default: false },
+    paymentId: { type: String, default: '' },
+    razorpayOrderId: { type: String, default: '' },
+    paymentStatus: { type: String, default: 'pending' },
     status: { type: String, default: 'Pre-Order Confirmed' }
   },
   { timestamps: true }

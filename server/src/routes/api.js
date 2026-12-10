@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
+import Razorpay from 'razorpay';
 import {
   addProductReview,
   addWaitlistEntry,
@@ -186,6 +188,98 @@ router.post('/secret-club', async (req, res, next) => {
       message: `Welcome to the Secret Club! Your passcode is ${member.memberCode}.`,
       member
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/payments/razorpay/order', async (req, res, next) => {
+  try {
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keyId || !keySecret) {
+      return res.status(503).json({
+        error: 'Razorpay keys are not configured on the server (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).'
+      });
+    }
+
+    const { items } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Cart items are required.' });
+    }
+
+    const products = await listProducts();
+    const productMap = new Map(products.map((p) => [p.slug, p]));
+    let subtotal = 0;
+    for (const item of items) {
+      const prod = productMap.get(item.slug);
+      if (!prod) return res.status(400).json({ error: `Unknown product: ${item.slug}` });
+      subtotal += prod.price * Math.max(1, Number(item.qty) || 1);
+    }
+
+    const delivery = subtotal >= 1499 ? 0 : 63;
+    const amountPaise = Math.round((subtotal + delivery) * 100);
+
+    const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const rzpOrder = await razorpay.orders.create({
+      amount: amountPaise,
+      currency: 'INR',
+      receipt: `rcpt_${Date.now()}`
+    });
+
+    res.json({
+      orderId: rzpOrder.id,
+      amount: rzpOrder.amount,
+      currency: rzpOrder.currency,
+      keyId
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/payments/razorpay/verify', async (req, res, next) => {
+  try {
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keySecret) {
+      return res.status(503).json({ error: 'Razorpay secret is not configured.' });
+    }
+
+    const {
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      customerName,
+      customerEmail,
+      shippingAddress,
+      items
+    } = req.body || {};
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ error: 'Missing Razorpay verification fields.' });
+    }
+
+    const expectedSig = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (expectedSig !== razorpay_signature) {
+      return res.status(400).json({ error: 'Invalid Razorpay payment signature.' });
+    }
+
+    const order = await createOrder({
+      customerName,
+      customerEmail,
+      shippingAddress,
+      items,
+      paymentId: razorpay_payment_id,
+      razorpayOrderId: razorpay_order_id,
+      paymentStatus: 'paid',
+      status: 'Paid (Razorpay)'
+    });
+
+    res.status(201).json({ order });
   } catch (err) {
     next(err);
   }
