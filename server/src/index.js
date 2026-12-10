@@ -19,12 +19,20 @@ app.use(express.json({ limit: '15mb' }));
 
 app.use('/api', apiRouter);
 
+app.get('/health', (_req, res) => {
+  res.redirect(307, '/api/health');
+});
+
 // Serve built React app in production if client/dist exists
 const clientDistDir = path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDistDir)) {
   app.use(express.static(clientDistDir));
   app.get('*', (_req, res) => {
     res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'ChhabiKatha API', health: '/api/health' });
   });
 }
 
