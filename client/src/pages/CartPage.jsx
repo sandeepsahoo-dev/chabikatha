@@ -77,7 +77,7 @@ export default function CartPage({ cart, onUpdateQty, onRemoveItem }) {
             )}
 
             <button type="button" className="cart-text-action" onClick={() => setShowNote((s) => !s)}>
-              &#128196; Add a note for Neha?
+              &#128196; Add a note for ChhabiKatha?
             </button>
             {showNote && (
               <textarea

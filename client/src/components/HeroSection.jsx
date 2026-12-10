@@ -30,7 +30,7 @@ export default function HeroSection({ onBuyNow }) {
           <span className="washi-tape washi-top" aria-hidden="true" />
           <div className="hero-art-box">
             <img
-              src="/assets/hero-boy-cow.jpg"
+              src="/assets/hero.jpeg"
               alt="Illustrated boy and spotted cow sleeping peacefully on green grass"
               className="hero-art-img"
             />

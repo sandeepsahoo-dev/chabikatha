@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 const POLICY_MAP = {
   about: {
-    title: 'About Neha.Doodles',
+    title: 'About ChhabiKatha',
     paragraphs: [
-      'Neha.Doodles is a cozy little corner of the internet celebrating everyday warmth, silly animals, good karma, and honest doodles.',
+      'ChhabiKatha is a cozy little corner of the internet celebrating everyday warmth, silly animals, good karma, and honest doodles.',
       'Every annual calendar is illustrated with love and packed carefully from our studio—with Minty supervising (mostly napping) nearby.'
     ]
   },
@@ -12,7 +12,7 @@ const POLICY_MAP = {
     title: 'Terms & Conditions',
     paragraphs: [
       'Pre-order items ship in batches starting late December. Limited stock is produced per run.',
-      "The complimentary Neha Doodles' Colouring Book applies automatically to the first 200 confirmed 2027 Calendar pre-orders."
+      "The complimentary ChhabiKatha's Colouring Book applies automatically to the first 200 confirmed 2027 Calendar pre-orders."
     ]
   },
   privacy: {
@@ -32,7 +32,7 @@ const POLICY_MAP = {
   refund: {
     title: 'Refund Policy',
     paragraphs: [
-      'If your calendar arrives damaged or misprinted, email us within 48 hours of delivery with a photo at neha.doodles@gmail.com and we will gladly send a replacement.'
+      'If your calendar arrives damaged or misprinted, email us within 48 hours of delivery with a photo at chhabikatha@gmail.com and we will gladly send a replacement.'
     ]
   }
 };
@@ -117,9 +117,9 @@ export default function SiteModal({
     }
   }
 
-  let title = 'Neha.Doodles';
+  let title = 'ChhabiKatha';
   if (type === 'calendar') title = '2027 Calendar Pre-Order';
-  else if (type === 'dukaan') title = 'Neha.Doodles Dukaan';
+  else if (type === 'dukaan') title = 'ChhabiKatha Dukaan';
   else if (type === 'questions') title = 'Questions & FAQs';
   else if (type === 'contact') title = 'Contact Us';
   else if (type === 'secret-club') title = 'Secret Club';
@@ -208,7 +208,7 @@ export default function SiteModal({
           {type === 'questions' && (
             <div>
               <details className="faq-item" open>
-                <summary>How do I get the free Neha Doodles&apos; Colouring Book?</summary>
+                <summary>How do I get the free ChhabiKatha&apos;s Colouring Book?</summary>
                 <p>
                   The first 200 pre-orders of the 2027 Calendar automatically include the colouring book freebie in the
                   box—no coupon code needed!
@@ -236,8 +236,8 @@ export default function SiteModal({
             <>
               <p style={{ marginTop: 0 }}>
                 Got a question about your order or want to say hi? Write to us below or email{' '}
-                <a href="mailto:neha.doodles@gmail.com">
-                  <strong>neha.doodles@gmail.com</strong>
+                <a href="mailto:chhabikatha@gmail.com">
+                  <strong>chhabikatha@gmail.com</strong>
                 </a>
                 .
               </p>
@@ -273,7 +273,7 @@ export default function SiteModal({
           {type === 'secret-club' && (
             <>
               <p style={{ marginTop: 0 }}>
-                Welcome to the <strong>Neha.Doodles Secret Club</strong>! Members get early access to calendar drops,
+                Welcome to the <strong>ChhabiKatha Secret Club</strong>! Members get early access to calendar drops,
                 printable phone wallpapers, and studio behind-the-scenes.
               </p>
               <form className="modal-form" onSubmit={handleSecretSubmit}>
@@ -340,7 +340,7 @@ export default function SiteModal({
                 </p>
                 {order.includesFreeColouringBook && (
                   <p style={{ margin: 0, color: '#1b4d89', fontWeight: 700 }}>
-                    Free Neha Doodles&apos; Colouring Book included!
+                    Free ChhabiKatha&apos;s Colouring Book included!
                   </p>
                 )}
               </div>

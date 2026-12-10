@@ -23,7 +23,7 @@ export default function LimeFreebiesSection({ onTakeMeToCalendar }) {
           <p className="lime-text">
             This year&apos;s freebie is the new
             <br />
-            <strong className="underlined-bold">Neha Doodles&apos; Colouring Book.</strong>
+            <strong className="underlined-bold">ChhabiKatha&apos;s Colouring Book.</strong>
             <br />
             The first 200 orders placed get the freebie.
           </p>
@@ -39,7 +39,7 @@ export default function LimeFreebiesSection({ onTakeMeToCalendar }) {
             <span className="polaroid-tape" aria-hidden="true" />
             <img
               src="/assets/calendar-polaroid.png"
-              alt="2027 Neha Doodles desk calendar sitting on a wooden desk next to a speaker and colorful art"
+              alt="2027 ChhabiKatha desk calendar sitting on a wooden desk next to a speaker and colorful art"
               className="polaroid-img"
             />
             <div className="polaroid-hearts" aria-hidden="true">

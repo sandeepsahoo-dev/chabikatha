@@ -3,7 +3,7 @@ import Product from '../models/Product.js';
 export const DEFAULT_PRODUCTS = [
   {
     slug: 'calendar-2027',
-    title: 'The 2027 Neha Doodles Desk Calendar',
+    title: 'The 2027 ChhabiKatha Desk Calendar',
     price: 999,
     badge: 'Free Colouring Book (First 200 Orders!)',
     image: '/assets/calendar-polaroid.png',

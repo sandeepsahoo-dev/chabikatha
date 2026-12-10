@@ -44,9 +44,106 @@ function writeLocalDb(data) {
 
 export async function listProducts() {
   if (useMongo) {
-    return Product.find().sort({ price: 1 }).lean();
+    return Product.find().sort({ createdAt: -1 }).lean();
   }
   return readLocalDb().products;
+}
+
+export async function getProductBySlug(slug) {
+  if (useMongo) {
+    return Product.findOne({ slug }).lean();
+  }
+  return readLocalDb().products.find((p) => p.slug === slug) || null;
+}
+
+export async function createProduct(payload) {
+  const baseSlug = (payload.slug || payload.title || 'product')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  const slug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
+
+  const doc = {
+    slug,
+    title: payload.title,
+    price: Number(payload.price) || 675,
+    badge: payload.badge ?? 'pre-order',
+    image: payload.image || '/assets/calendar-polaroid.png',
+    previewImages: Array.isArray(payload.previewImages) ? payload.previewImages : [],
+    description: payload.description || '',
+    stock: Number(payload.stock) || 200,
+    category: payload.category || 'calendar',
+    reviews: []
+  };
+
+  if (useMongo) {
+    return Product.create(doc);
+  }
+  const db = readLocalDb();
+  const record = { _id: `prod_${Date.now()}`, ...doc, createdAt: new Date().toISOString() };
+  db.products.unshift(record);
+  writeLocalDb(db);
+  return record;
+}
+
+export async function updateProduct(slug, updates) {
+  const clean = {
+    ...(updates.title !== undefined && { title: updates.title }),
+    ...(updates.price !== undefined && { price: Number(updates.price) }),
+    ...(updates.badge !== undefined && { badge: updates.badge }),
+    ...(updates.image !== undefined && { image: updates.image }),
+    ...(updates.previewImages !== undefined && { previewImages: updates.previewImages }),
+    ...(updates.description !== undefined && { description: updates.description }),
+    ...(updates.stock !== undefined && { stock: Number(updates.stock) }),
+    ...(updates.category !== undefined && { category: updates.category })
+  };
+
+  if (useMongo) {
+    return Product.findOneAndUpdate({ slug }, { $set: clean }, { new: true }).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.products.findIndex((p) => p.slug === slug);
+  if (idx === -1) return null;
+  db.products[idx] = { ...db.products[idx], ...clean };
+  writeLocalDb(db);
+  return db.products[idx];
+}
+
+export async function deleteProduct(slug) {
+  if (useMongo) {
+    const res = await Product.findOneAndDelete({ slug });
+    return Boolean(res);
+  }
+  const db = readLocalDb();
+  const before = db.products.length;
+  db.products = db.products.filter((p) => p.slug !== slug);
+  writeLocalDb(db);
+  return db.products.length < before;
+}
+
+export async function addProductReview(slug, { author, rating, comment }) {
+  const review = {
+    _id: `rev_${Date.now()}`,
+    author: author.trim(),
+    rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+    comment: comment.trim(),
+    createdAt: new Date().toISOString()
+  };
+
+  if (useMongo) {
+    return Product.findOneAndUpdate(
+      { slug },
+      { $push: { reviews: review } },
+      { new: true }
+    ).lean();
+  }
+  const db = readLocalDb();
+  const idx = db.products.findIndex((p) => p.slug === slug);
+  if (idx === -1) return null;
+  if (!Array.isArray(db.products[idx].reviews)) db.products[idx].reviews = [];
+  db.products[idx].reviews.push(review);
+  writeLocalDb(db);
+  return db.products[idx];
 }
 
 export async function getWaitlistStats() {

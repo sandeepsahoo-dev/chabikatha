@@ -12,11 +12,13 @@ import SiteModal from './components/SiteModal.jsx';
 import DukaanPage from './pages/DukaanPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
+import AdminPage from './pages/AdminPage.jsx';
+import ProductDetailPage from './pages/ProductDetailPage.jsx';
 
 const FALLBACK_PRODUCTS = [
   {
     slug: 'calendar-2027',
-    title: '2027 Neha Doodles Calendar (pre-order)',
+    title: '2027 ChhabiKatha Calendar (pre-order)',
     price: 675,
     badge: 'pre-order',
     image: '/assets/calendar-polaroid.png',
@@ -48,19 +50,17 @@ export default function App() {
     localStorage.setItem('nd_cart', JSON.stringify(cart));
   }, [cart]);
 
+  async function refreshProducts() {
+    try {
+      const res = await fetch('/api/products');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.products?.length) setProducts(data.products);
+    } catch {}
+  }
+
   useEffect(() => {
-    let ignore = false;
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!ignore && data?.products?.length) {
-          setProducts(data.products);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      ignore = true;
-    };
+    refreshProducts();
   }, []);
 
   function showToast(msg) {
@@ -151,6 +151,26 @@ export default function App() {
           }
         />
         <Route path="/dukaan" element={<DukaanPage products={products} onAddToCart={handleAddToCart} />} />
+        <Route
+          path="/product/:slug"
+          element={
+            <ProductDetailPage
+              products={products}
+              onAddToCart={handleAddToCart}
+              onToast={showToast}
+            />
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <AdminPage
+              products={products}
+              onProductsChanged={refreshProducts}
+              onToast={showToast}
+            />
+          }
+        />
         <Route
           path="/cart"
           element={<CartPage cart={cart} onUpdateQty={handleUpdateQty} onRemoveItem={handleRemoveItem} />}

@@ -67,7 +67,7 @@ export default function Footer({ onOpenCalendar, onOpenSection, onOpenPolicy, on
             viewBox="0 0 180 210"
             className="footer-mascot-svg"
             role="img"
-            aria-label="Neha Doodles chibi mascot pointing up with love"
+            aria-label="ChhabiKatha chibi mascot pointing up with love"
           >
             <ellipse cx="92" cy="182" rx="42" ry="10" fill="#4A4A4A" />
             <path d="M98 92 C132 104 148 134 132 162 C118 164 102 154 92 145 Z" fill="#EF6056" />
@@ -147,8 +147,8 @@ export default function Footer({ onOpenCalendar, onOpenSection, onOpenPolicy, on
       </div>
 
       <div className="footer-bottom">
-        <a href="mailto:neha.doodles@gmail.com" className="footer-email">
-          contact us at neha.doodles@gmail.com
+        <a href="mailto:chhabikatha@gmail.com" className="footer-email">
+          contact us at chhabikatha@gmail.com
         </a>
       </div>
     </footer>
