@@ -99,6 +99,10 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
         throw new Error(createData.error || 'Could not create order.');
       }
       const appOrder = createData.order;
+      const resolvedOrderId = appOrder?.orderId || appOrder?.orderNumber;
+      if (!resolvedOrderId) {
+        throw new Error('Order created without an Order ID.');
+      }
 
       // Optional Manual UPI flow
       if (paymentMode === 'manual_upi') {
@@ -127,7 +131,7 @@ export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
       const rzpOrderRes = await fetch(`${API_BASE}/api/payment/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: appOrder.orderId })
+        body: JSON.stringify({ orderId: resolvedOrderId })
       });
       const rzpOrderData = await rzpOrderRes.json();
       if (!rzpOrderRes.ok) {
