@@ -165,7 +165,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
     <section className="admin-dashboard">
       <div className="admin-header-bar">
         <div>
-          <h2>ChhabiKatha Admin — Product &amp; Calendar CRUD</h2>
+          <h2>ChhabiKatha Admin — Product &amp; Calendar </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#466184' }}>
             Add new calendars/products, upload preview images, and manage your Dukaan.
           </p>
