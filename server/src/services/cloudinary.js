@@ -22,7 +22,7 @@ export function validateScreenshotDataUrl(dataUrl) {
   return { valid: true, mime, byteLength };
 }
 
-export async function uploadScreenshotToCloudinary(dataUrl) {
+export async function uploadImageToCloudinary(dataUrl, folder = 'chhabikatha_products') {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -32,7 +32,6 @@ export async function uploadScreenshotToCloudinary(dataUrl) {
   }
 
   const timestamp = Math.floor(Date.now() / 1000);
-  const folder = 'chhabikatha_upi_screenshots';
   const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
   const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
 
@@ -52,5 +51,10 @@ export async function uploadScreenshotToCloudinary(dataUrl) {
   if (!res.ok) {
     throw new Error(data?.error?.message || 'Cloudinary upload failed.');
   }
-  return data.secure_url;
+  return { url: data.secure_url, publicId: data.public_id };
+}
+
+export async function uploadScreenshotToCloudinary(dataUrl) {
+  const { url } = await uploadImageToCloudinary(dataUrl, 'chhabikatha_upi_screenshots');
+  return url;
 }

@@ -28,7 +28,7 @@ import {
   updateWhatsAppStatus
 } from '../store.js';
 import { notifyAdminNewOrder, notifyCustomerShipping } from '../services/whatsapp.js';
-import { uploadScreenshotToCloudinary, validateScreenshotDataUrl } from '../services/cloudinary.js';
+import { uploadImageToCloudinary, uploadScreenshotToCloudinary, validateScreenshotDataUrl } from '../services/cloudinary.js';
 
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'Sandeep2274';
 
@@ -92,13 +92,39 @@ router.post('/admin/login', (req, res) => {
   res.json({ ok: true });
 });
 
+async function processProductImages(body) {
+  const payload = { ...body };
+  if (typeof payload.image === 'string' && payload.image.startsWith('data:image/')) {
+    const uploaded = await uploadImageToCloudinary(payload.image, 'chhabikatha_products');
+    payload.image = uploaded.url;
+    payload.imagePublicId = uploaded.publicId;
+  }
+  if (Array.isArray(payload.previewImages)) {
+    const urls = [];
+    const publicIds = [];
+    for (const img of payload.previewImages) {
+      if (typeof img === 'string' && img.startsWith('data:image/')) {
+        const uploaded = await uploadImageToCloudinary(img, 'chhabikatha_products/previews');
+        urls.push(uploaded.url);
+        publicIds.push(uploaded.publicId);
+      } else if (typeof img === 'string' && img.trim()) {
+        urls.push(img);
+      }
+    }
+    payload.previewImages = urls;
+    payload.previewImagePublicIds = publicIds;
+  }
+  return payload;
+}
+
 router.post('/admin/products', requireAdmin, async (req, res, next) => {
   try {
     const { title, price, description } = req.body || {};
     if (!title || price === undefined || !description) {
       return res.status(400).json({ error: 'Title, price, and description are required.' });
     }
-    const product = await createProduct(req.body);
+    const processed = await processProductImages(req.body);
+    const product = await createProduct(processed);
     res.status(201).json({ product });
   } catch (err) {
     next(err);
@@ -107,7 +133,8 @@ router.post('/admin/products', requireAdmin, async (req, res, next) => {
 
 router.put('/admin/products/:slug', requireAdmin, async (req, res, next) => {
   try {
-    const product = await updateProduct(req.params.slug, req.body || {});
+    const processed = await processProductImages(req.body || {});
+    const product = await updateProduct(req.params.slug, processed);
     if (!product) return res.status(404).json({ error: 'Product not found.' });
     res.json({ product });
   } catch (err) {

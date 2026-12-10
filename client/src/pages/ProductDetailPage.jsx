@@ -6,6 +6,7 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
   const { slug } = useParams();
   const [product, setProduct] = useState(() => products.find((p) => p.slug === slug) || null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [reviewForm, setReviewForm] = useState({ author: '', rating: 5, comment: '' });
   const [submitting, setSubmitting] = useState(false);
 
@@ -44,6 +45,21 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
     }
   }
 
+  const previews =
+    Array.isArray(product?.previewImages) && product.previewImages.length > 0
+      ? product.previewImages
+      : product
+        ? [product.image]
+        : [];
+
+  useEffect(() => {
+    if (!previewOpen || previews.length <= 1) return;
+    const timer = setInterval(() => {
+      setPreviewIndex((idx) => (idx + 1) % previews.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [previewOpen, previewIndex, previews.length]);
+
   if (!product) {
     return (
       <section className="product-detail-section">
@@ -55,10 +71,6 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
     );
   }
 
-  const previews =
-    Array.isArray(product.previewImages) && product.previewImages.length > 0
-      ? product.previewImages
-      : [product.image];
   const reviews = Array.isArray(product.reviews) ? product.reviews : [];
 
   return (
@@ -83,7 +95,14 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
               <button type="button" className="dukaan-add-pill" onClick={() => onAddToCart(product)}>
                 Add to Cart
               </button>
-              <button type="button" className="preview-product-btn" onClick={() => setPreviewOpen(true)}>
+              <button
+                type="button"
+                className="preview-product-btn"
+                onClick={() => {
+                  setPreviewIndex(0);
+                  setPreviewOpen(true);
+                }}
+              >
                 Preview Product
               </button>
             </div>
@@ -162,17 +181,58 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
                 &times;
               </button>
             </div>
-            <div className="modal-body preview-gallery-body">
-              {previews.map((src, idx) => (
-                <div key={idx} className="watermarked-preview-frame">
-                  <img src={src} alt={`${product.title} preview ${idx + 1}`} />
+            <div className="modal-body preview-carousel-body">
+              <div className="preview-carousel-stage">
+                {previews.length > 1 && (
+                  <button
+                    type="button"
+                    className="preview-arrow-btn preview-arrow-left"
+                    onClick={() => setPreviewIndex((idx) => (idx - 1 + previews.length) % previews.length)}
+                    aria-label="Previous preview image"
+                  >
+                    &#8249;
+                  </button>
+                )}
+
+                <div className="watermarked-preview-frame">
+                  <img src={previews[previewIndex]} alt={`${product.title} preview ${previewIndex + 1}`} />
                   <div className="chhabikatha-watermark-overlay" aria-hidden="true">
                     <span>ChhabiKatha</span>
                     <span>ChhabiKatha</span>
                     <span>ChhabiKatha</span>
                   </div>
                 </div>
-              ))}
+
+                {previews.length > 1 && (
+                  <button
+                    type="button"
+                    className="preview-arrow-btn preview-arrow-right"
+                    onClick={() => setPreviewIndex((idx) => (idx + 1) % previews.length)}
+                    aria-label="Next preview image"
+                  >
+                    &#8250;
+                  </button>
+                )}
+              </div>
+
+              <div className="preview-carousel-footer">
+                <span className="preview-counter">
+                  {previewIndex + 1} / {previews.length}
+                </span>
+                {previews.length > 1 && (
+                  <div className="preview-dots">
+                    {previews.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={`preview-dot ${idx === previewIndex ? 'active' : ''}`}
+                        onClick={() => setPreviewIndex(idx)}
+                        aria-label={`Go to preview ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
