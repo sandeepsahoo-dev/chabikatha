@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import AnnouncementBar from './components/AnnouncementBar.jsx';
 import Header from './components/Header.jsx';
 import MarqueeStrip from './components/MarqueeStrip.jsx';
@@ -8,13 +9,16 @@ import LimeFreebiesSection from './components/LimeFreebiesSection.jsx';
 import Footer from './components/Footer.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import SiteModal from './components/SiteModal.jsx';
+import DukaanPage from './pages/DukaanPage.jsx';
+import CartPage from './pages/CartPage.jsx';
+import CheckoutPage from './pages/CheckoutPage.jsx';
 
 const FALLBACK_PRODUCTS = [
   {
     slug: 'calendar-2027',
-    title: 'The 2027 Neha Doodles Desk Calendar',
-    price: 999,
-    badge: 'Free Colouring Book (First 200 Orders!)',
+    title: '2027 Neha Doodles Calendar (pre-order)',
+    price: 675,
+    badge: 'pre-order',
     image: '/assets/calendar-polaroid.png',
     description:
       'Spiral-bound 2027 desk calendar filled with 12 months of cozy doodles, Minty chaos, and good karma.'
@@ -22,7 +26,9 @@ const FALLBACK_PRODUCTS = [
 ];
 
 export default function App() {
-  const [activeNav, setActiveNav] = useState('home');
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [products, setProducts] = useState(FALLBACK_PRODUCTS);
   const [cart, setCart] = useState(() => {
     try {
@@ -34,6 +40,9 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [modalState, setModalState] = useState(null);
   const [toast, setToast] = useState('');
+
+  const activeNav = location.pathname.startsWith('/dukaan') ? 'dukaan' : 'home';
+  const isCheckoutRoute = location.pathname.startsWith('/checkout');
 
   useEffect(() => {
     localStorage.setItem('nd_cart', JSON.stringify(cart));
@@ -62,9 +71,15 @@ export default function App() {
   }
 
   function handleSelectNav(navId) {
-    setActiveNav(navId);
     if (navId === 'home') {
       setModalState(null);
+      navigate('/');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (navId === 'dukaan') {
+      setModalState(null);
+      navigate('/dukaan');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -82,7 +97,7 @@ export default function App() {
       return [...prev, { ...product, qty: 1 }];
     });
     setCartOpen(true);
-    showToast(`Added "${product.title}" to your bag!`);
+    showToast(`Added "${product.title}" to your cart!`);
   }
 
   function handleUpdateQty(slug, delta) {
@@ -93,9 +108,14 @@ export default function App() {
     );
   }
 
+  function handleRemoveItem(slug) {
+    setCart((prev) => prev.filter((item) => item.slug !== slug));
+  }
+
   function handleOrderCreated(order) {
     setCart([]);
     setCartOpen(false);
+    navigate('/');
     setModalState({ type: 'order-success', order });
     showToast(`Order ${order.orderNumber} confirmed!`);
   }
@@ -104,40 +124,68 @@ export default function App() {
 
   return (
     <>
-      <AnnouncementBar />
-      <Header
-        activeNav={activeNav}
-        cartCount={cartCount}
-        onSelectNav={handleSelectNav}
-        onOpenAccount={() => setModalState({ type: 'account' })}
-        onOpenCart={() => setCartOpen(true)}
-        onSunClick={() => showToast('2027 is going to be YOUR year!')}
-      />
+      {!isCheckoutRoute && (
+        <>
+          <AnnouncementBar />
+          <Header
+            activeNav={activeNav}
+            cartCount={cartCount}
+            onSelectNav={handleSelectNav}
+            onOpenAccount={() => setModalState({ type: 'account' })}
+            onOpenCart={() => setCartOpen(true)}
+            onSunClick={() => showToast('2027 is going to be YOUR year!')}
+          />
+        </>
+      )}
 
-      <main id="home">
-        <MarqueeStrip />
-        <HeroSection onBuyNow={() => setModalState({ type: 'calendar' })} />
-        <ColouringBookSection onSuccess={showToast} />
-        <LimeFreebiesSection onTakeMeToCalendar={() => setModalState({ type: 'calendar' })} />
-      </main>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <main id="home">
+              <MarqueeStrip />
+              <HeroSection onBuyNow={() => navigate('/dukaan')} />
+              <ColouringBookSection onSuccess={showToast} />
+              <LimeFreebiesSection onTakeMeToCalendar={() => navigate('/dukaan')} />
+            </main>
+          }
+        />
+        <Route path="/dukaan" element={<DukaanPage products={products} onAddToCart={handleAddToCart} />} />
+        <Route
+          path="/cart"
+          element={<CartPage cart={cart} onUpdateQty={handleUpdateQty} onRemoveItem={handleRemoveItem} />}
+        />
+        <Route
+          path="/checkout"
+          element={
+            <CheckoutPage
+              cart={cart}
+              onOrderCreated={handleOrderCreated}
+              onOpenAccount={() => setModalState({ type: 'account' })}
+            />
+          }
+        />
+      </Routes>
 
-      <Footer
-        onOpenCalendar={() => setModalState({ type: 'calendar' })}
-        onOpenSection={(type) => setModalState({ type })}
-        onOpenPolicy={(policyKey) => setModalState({ type: 'policy', policyKey })}
-        onSocialClick={(network) => showToast(`Opening Neha.Doodles on ${network}!`)}
-      />
+      {!isCheckoutRoute && (
+        <Footer
+          onOpenCalendar={() => navigate('/dukaan')}
+          onOpenSection={(type) => setModalState({ type })}
+          onOpenPolicy={(policyKey) => setModalState({ type: 'policy', policyKey })}
+          onSocialClick={(network) => showToast(`Opening ChhabiKatha on ${network}!`)}
+        />
+      )}
 
       <CartDrawer
         isOpen={cartOpen}
         cart={cart}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveItem}
         onBrowseDukaan={() => {
           setCartOpen(false);
-          setModalState({ type: 'dukaan' });
+          navigate('/dukaan');
         }}
-        onOrderCreated={handleOrderCreated}
       />
 
       <SiteModal
@@ -145,7 +193,10 @@ export default function App() {
         products={products}
         onClose={() => setModalState(null)}
         onAddToCart={handleAddToCart}
-        onOpenDukaan={() => setModalState({ type: 'dukaan' })}
+        onOpenDukaan={() => {
+          setModalState(null);
+          navigate('/dukaan');
+        }}
         onToast={showToast}
       />
 

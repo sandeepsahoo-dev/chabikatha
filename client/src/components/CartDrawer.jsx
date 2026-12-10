@@ -1,82 +1,29 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-function formatINR(amount) {
-  return `Rs. ${amount.toLocaleString('en-IN')}`;
+function formatRs(val) {
+  return `₹${val.toFixed(2)}`;
 }
 
-export default function CartDrawer({
-  isOpen,
-  cart,
-  onClose,
-  onUpdateQty,
-  onBrowseDukaan,
-  onOrderCreated
-}) {
-  const [customerName, setCustomerName] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
-  const [shippingAddress, setShippingAddress] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+export default function CartDrawer({ isOpen, cart, onClose, onUpdateQty, onRemoveItem, onBrowseDukaan }) {
+  const navigate = useNavigate();
+  const [showPromo, setShowPromo] = useState(false);
+  const [promo, setPromo] = useState('');
 
+  const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const remaining = Math.max(0, 1499 - subtotal);
-  const hasCalendar = cart.some((item) => item.slug === 'calendar-2027' || item.slug === 'karma-bundle');
-
-  async function handleCheckout(e) {
-    e.preventDefault();
-    if (cart.length === 0) return;
-    if (!customerName.trim() || !customerEmail.trim()) {
-      setErrorMsg('Please enter your name and email to place your pre-order.');
-      return;
-    }
-
-    setSubmitting(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: customerName.trim(),
-          customerEmail: customerEmail.trim(),
-          shippingAddress: shippingAddress.trim(),
-          items: cart.map((item) => ({ slug: item.slug, qty: item.qty }))
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Checkout failed.');
-      setCustomerName('');
-      setCustomerEmail('');
-      setShippingAddress('');
-      onOrderCreated(data.order);
-    } catch (err) {
-      setErrorMsg(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <>
       {isOpen && <div className="drawer-backdrop" onClick={onClose} />}
-      <aside className={`cart-drawer ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen} aria-label="Shopping Bag">
+      <aside className={`cart-drawer ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen} aria-label="My cart">
         <div className="drawer-header">
-          <h3>Your Dukaan Bag</h3>
+          <h3>
+            My cart ({totalCount} {totalCount === 1 ? 'item' : 'items'})
+          </h3>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Close bag">
             &times;
           </button>
-        </div>
-
-        <div className="free-ship-banner">
-          {subtotal >= 1499 ? (
-            <>
-              Woohoo! You unlocked <strong>FREE SHIPPING</strong>!
-            </>
-          ) : (
-            <>
-              Add <strong>{formatINR(remaining)}</strong> more for FREE shipping!
-            </>
-          )}
         </div>
 
         <div className="drawer-body">
@@ -92,73 +39,66 @@ export default function CartDrawer({
             </div>
           ) : (
             cart.map((item) => (
-              <div key={item.slug} className="cart-item">
-                <img src={item.image} alt={item.title} />
-                <div className="cart-item-info">
+              <div key={item.slug} className="drawer-shot-item">
+                <img src={item.image} alt={item.title} className="drawer-shot-thumb" />
+                <div className="drawer-shot-info">
                   <p className="cart-item-title">{item.title}</p>
-                  <p className="cart-item-price">{formatINR(item.price)}</p>
-                  <div className="qty-controls">
-                    <button
-                      type="button"
-                      className="qty-btn"
-                      onClick={() => onUpdateQty(item.slug, -1)}
-                      aria-label="Decrease quantity"
-                    >
-                      -
-                    </button>
-                    <span>{item.qty}</span>
-                    <button
-                      type="button"
-                      className="qty-btn"
-                      onClick={() => onUpdateQty(item.slug, 1)}
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
+                  <div className="drawer-shot-controls-row">
+                    <div className="cart-stepper">
+                      <button type="button" onClick={() => onUpdateQty(item.slug, -1)} aria-label="Decrease">
+                        &minus;
+                      </button>
+                      <span>{item.qty}</span>
+                      <button type="button" onClick={() => onUpdateQty(item.slug, 1)} aria-label="Increase">
+                        +
+                      </button>
+                    </div>
+                    <span className="drawer-shot-price">{formatRs(item.price * item.qty)}</span>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="trash-icon-btn"
+                  onClick={() => onRemoveItem(item.slug)}
+                  aria-label="Remove item"
+                >
+                  &#128465;
+                </button>
               </div>
             ))
           )}
         </div>
 
-        <form className="drawer-footer" onSubmit={handleCheckout}>
-          <div className="cart-total-row">
-            <span>Subtotal</span>
-            <strong>{formatINR(subtotal)}</strong>
-          </div>
-          {hasCalendar && (
-            <p className="freebie-note">Yay! Includes FREE Colouring Book (First 200 orders)!</p>
-          )}
-          {cart.length > 0 && (
-            <div className="modal-form">
-              <input
-                type="text"
-                placeholder="Your Full Name *"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                required
-              />
-              <input
-                type="email"
-                placeholder="Email for Order Confirmation *"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                required
-              />
-              <input
-                type="text"
-                placeholder="City / Delivery Address (optional)"
-                value={shippingAddress}
-                onChange={(e) => setShippingAddress(e.target.value)}
-              />
-              {errorMsg && <p style={{ margin: 0, color: '#b42318', fontSize: '12px' }}>{errorMsg}</p>}
-            </div>
-          )}
-          <button type="submit" className="checkout-btn" disabled={cart.length === 0 || submitting}>
-            {submitting ? 'Placing Pre-Order...' : 'Pre-Order Checkout'}
+        <div className="drawer-footer">
+          <button type="button" className="cart-text-action" onClick={() => setShowPromo((s) => !s)}>
+            &#127991; Enter a promo code
           </button>
-        </form>
+          {showPromo && (
+            <input
+              type="text"
+              className="cart-inline-input"
+              placeholder="Enter promo code"
+              value={promo}
+              onChange={(e) => setPromo(e.target.value)}
+            />
+          )}
+
+          <div className="cart-total-row" style={{ marginTop: '6px' }}>
+            <span>Estimated total</span>
+            <strong>{formatRs(subtotal)}</strong>
+          </div>
+
+          <button
+            type="button"
+            className="checkout-btn"
+            onClick={() => {
+              onClose();
+              navigate('/cart');
+            }}
+          >
+            View cart
+          </button>
+        </div>
       </aside>
     </>
   );

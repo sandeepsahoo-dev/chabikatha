@@ -38,13 +38,13 @@ export default function Header({
           <a
             href="#home"
             className="brand-logo"
-            aria-label="Neha.Doodles Home"
+            aria-label="ChhabiKatha Home"
             onClick={(e) => {
               e.preventDefault();
               onSelectNav('home');
             }}
           >
-            <svg viewBox="0 0 430 110" className="brand-logo-svg" role="img" aria-label="Neha.Doodles">
+            <svg viewBox="0 0 430 110" className="brand-logo-svg" role="img" aria-label="ChhabiKatha">
               <defs>
                 <filter id="logoShadow" x="-10%" y="-10%" width="125%" height="130%">
                   <feDropShadow dx="2" dy="4" stdDeviation="0" floodColor="#0A1D37" floodOpacity="0.95" />
@@ -59,31 +59,30 @@ export default function Header({
                 paintOrder="stroke fill"
                 strokeLinejoin="round"
               >
-                <text x="18" y="84" fontSize="64" fill="#F25F5C" transform="rotate(-14 35 65)">N</text>
-                <text x="66" y="72" fontSize="54" fill="#FF7F50" transform="rotate(-7 82 58)">e</text>
-                <text x="103" y="64" fontSize="56" fill="#46B8E9" transform="rotate(-4 120 52)">h</text>
-                <text x="142" y="60" fontSize="52" fill="#48C774" transform="rotate(-2 156 48)">a</text>
-                <circle cx="186" cy="54" r="5.5" fill="#FF6B9D" stroke="#1E120A" strokeWidth="2.4" />
-                <text x="202" y="62" fontSize="60" fill="#EE5A52" transform="rotate(-2 222 48)">D</text>
-                <text x="247" y="64" fontSize="50" fill="#47B5E8" transform="rotate(4 262 52)">o</text>
-                <text x="281" y="54" fontSize="44" fill="#B5D93B" transform="rotate(6 295 45)">o</text>
-                <text x="309" y="66" fontSize="54" fill="#C77DFF" transform="rotate(5 325 52)">d</text>
-                <text x="346" y="66" fontSize="56" fill="#F6D13A" transform="rotate(8 355 52)">l</text>
-                <text x="366" y="72" fontSize="52" fill="#F4667B" transform="rotate(10 380 58)">e</text>
-                <text x="398" y="82" fontSize="52" fill="#2A8BE0" transform="rotate(14 408 66)">s</text>
+                <text x="24" y="81" fontSize="58" fill="#F25F5C" transform="rotate(-13 38 64)">C</text>
+                <text x="64" y="71" fontSize="54" fill="#FF7F50" transform="rotate(-8 78 56)">h</text>
+                <text x="100" y="64" fontSize="54" fill="#46B8E9" transform="rotate(-4 114 50)">h</text>
+                <text x="136" y="60" fontSize="50" fill="#48C774" transform="rotate(-2 150 48)">a</text>
+                <text x="169" y="59" fontSize="54" fill="#FF6B9D" transform="rotate(0 183 46)">b</text>
+                <text x="204" y="59" fontSize="52" fill="#F6D13A" transform="rotate(2 212 46)">i</text>
+                <text x="225" y="61" fontSize="58" fill="#EE5A52" transform="rotate(3 242 46)">K</text>
+                <text x="266" y="63" fontSize="50" fill="#47B5E8" transform="rotate(5 280 50)">a</text>
+                <text x="301" y="66" fontSize="54" fill="#B5D93B" transform="rotate(7 312 52)">t</text>
+                <text x="330" y="72" fontSize="54" fill="#C77DFF" transform="rotate(10 344 56)">h</text>
+                <text x="367" y="81" fontSize="50" fill="#F4667B" transform="rotate(13 381 66)">a</text>
               </g>
               <g fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.88">
-                <path d="M24 58 C24 52 26 48 28 46" />
-                <path d="M72 48 C75 44 79 43 82 44" />
-                <path d="M111 33 C111 29 112 25 113 22" />
-                <path d="M150 40 C154 37 158 37 161 38" />
-                <path d="M210 35 C210 30 212 27 215 26" />
-                <path d="M254 45 C256 42 260 40 264 41" />
-                <path d="M287 37 C289 34 292 33 295 34" />
-                <path d="M324 38 C326 35 328 32 329 29" />
-                <path d="M350 38 C351 34 352 30 353 27" />
-                <path d="M375 47 C378 44 382 44 385 45" />
-                <path d="M405 56 C407 53 410 52 412 53" />
+                <path d="M32 54 C35 48 39 45 43 44" />
+                <path d="M72 43 C73 39 74 35 76 32" />
+                <path d="M108 35 C109 31 110 27 111 24" />
+                <path d="M144 40 C148 37 152 37 155 38" />
+                <path d="M177 32 C178 28 179 25 180 22" />
+                <path d="M210 26 L211 23" />
+                <path d="M233 34 C233 30 234 26 235 23" />
+                <path d="M274 44 C278 41 282 41 285 42" />
+                <path d="M308 38 C309 34 310 30 311 27" />
+                <path d="M339 43 C340 39 341 35 343 32" />
+                <path d="M376 58 C380 56 384 56 387 57" />
               </g>
             </svg>
           </a>
