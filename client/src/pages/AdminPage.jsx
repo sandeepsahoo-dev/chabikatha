@@ -14,6 +14,8 @@ function readFileAsDataUrl(file) {
 const EMPTY_FORM = {
   title: '',
   price: '675',
+  stock: '200',
+  status: 'Active',
   category: 'calendar',
   badge: 'pre-order',
   description: '',
@@ -120,6 +122,8 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
     setForm({
       title: product.title,
       price: String(product.price),
+      stock: String(product.stock ?? 200),
+      status: product.status || 'Active',
       category: product.category || 'calendar',
       badge: product.badge || '',
       description: product.description || '',
@@ -143,7 +147,8 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
         },
         body: JSON.stringify({
           ...form,
-          price: Number(form.price)
+          price: Number(form.price),
+          stock: Math.max(0, Number(form.stock) || 0)
         })
       });
       const data = await res.json();
@@ -549,6 +554,26 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
             </label>
           </div>
 
+          <div className="chk-two-col">
+            <label className="chk-field">
+              <span>Stock Quantity *</span>
+              <input
+                type="number"
+                required
+                min="0"
+                value={form.stock}
+                onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+              />
+            </label>
+            <label className="chk-field">
+              <span>Status</span>
+              <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+                <option value="Active">Active</option>
+                <option value="Out of Stock">Out of Stock</option>
+              </select>
+            </label>
+          </div>
+
           <label className="chk-field">
             <span>Badge (optional)</span>
             <input
@@ -624,7 +649,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
                 <div className="admin-row-info">
                   <strong>{p.title}</strong>
                   <p>
-                    ₹{p.price} · {p.category} · {(p.previewImages || []).length} preview img(s) ·{' '}
+                    ₹{p.price} · Stock: {p.stock ?? 0} ({p.status || 'Active'}) · {(p.previewImages || []).length} preview(s) ·{' '}
                     {(p.reviews || []).length} review(s)
                   </p>
                 </div>
