@@ -9,6 +9,7 @@ import {
   createOrder,
   createProduct,
   deleteProduct,
+  deleteProductReview,
   findOrdersByEmail,
   getOrderByIdOrOrderId,
   getOrderByOrderId,
@@ -25,6 +26,7 @@ import {
   trackOrder,
   updateOrderStatusAndShipping,
   updateProduct,
+  updateProductReview,
   updateWhatsAppStatus
 } from '../store.js';
 import { notifyAdminNewOrder, notifyCustomerShipping } from '../services/whatsapp.js';
@@ -72,13 +74,52 @@ router.get('/products/:slug', async (req, res, next) => {
 
 router.post('/products/:slug/reviews', async (req, res, next) => {
   try {
-    const { author, rating, comment } = req.body || {};
+    const { author, rating, comment, clientToken } = req.body || {};
     if (!author || !comment) {
       return res.status(400).json({ error: 'Author and review comment are required.' });
     }
-    const product = await addProductReview(req.params.slug, { author, rating, comment });
+    const product = await addProductReview(req.params.slug, { author, rating, comment, clientToken });
     if (!product) return res.status(404).json({ error: 'Product not found.' });
     res.status(201).json({ product });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/products/:slug/reviews/:reviewId', async (req, res, next) => {
+  try {
+    const { rating, comment, clientToken } = req.body || {};
+    const isAdmin = req.headers['x-admin-passcode'] === ADMIN_PASSCODE;
+    if (!comment || !comment.trim()) {
+      return res.status(400).json({ error: 'Review comment cannot be empty.' });
+    }
+    const result = await updateProductReview(req.params.slug, req.params.reviewId, {
+      rating,
+      comment,
+      clientToken,
+      isAdmin
+    });
+    if (result === null) return res.status(404).json({ error: 'Product not found.' });
+    if (result === 'NOT_FOUND') return res.status(404).json({ error: 'Review not found.' });
+    if (result === 'FORBIDDEN') return res.status(403).json({ error: 'You can only edit your own review.' });
+    res.json({ product: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/products/:slug/reviews/:reviewId', async (req, res, next) => {
+  try {
+    const clientToken = req.body?.clientToken || req.query?.clientToken || '';
+    const isAdmin = req.headers['x-admin-passcode'] === ADMIN_PASSCODE;
+    const result = await deleteProductReview(req.params.slug, req.params.reviewId, {
+      clientToken,
+      isAdmin
+    });
+    if (result === null) return res.status(404).json({ error: 'Product not found.' });
+    if (result === 'NOT_FOUND') return res.status(404).json({ error: 'Review not found.' });
+    if (result === 'FORBIDDEN') return res.status(403).json({ error: 'You can only delete your own review.' });
+    res.json({ product: result });
   } catch (err) {
     next(err);
   }

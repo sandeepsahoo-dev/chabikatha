@@ -2,13 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { API_BASE } from '../apiBase.js';
 
+function getReviewClientToken() {
+  let token = localStorage.getItem('nd_review_token');
+  if (!token) {
+    token = `rv_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    localStorage.setItem('nd_review_token', token);
+  }
+  return token;
+}
+
 export default function ProductDetailPage({ products, onAddToCart, onToast }) {
   const { slug } = useParams();
   const [product, setProduct] = useState(() => products.find((p) => p.slug === slug) || null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [reviewForm, setReviewForm] = useState({ author: '', rating: 5, comment: '' });
+  const [editingReviewId, setEditingReviewId] = useState(null);
+  const [editForm, setEditForm] = useState({ rating: 5, comment: '' });
   const [submitting, setSubmitting] = useState(false);
+  const myToken = getReviewClientToken();
 
   useEffect(() => {
     let ignore = false;
@@ -31,7 +43,7 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
       const res = await fetch(`${API_BASE}/api/products/${slug}/reviews`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(reviewForm)
+        body: JSON.stringify({ ...reviewForm, clientToken: myToken })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not post review.');
@@ -59,6 +71,44 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
     }, 4000);
     return () => clearInterval(timer);
   }, [previewOpen, previewIndex, previews.length]);
+
+  async function handleSaveEdit(reviewId) {
+    if (!editForm.comment.trim()) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/products/${slug}/reviews/${reviewId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...editForm, clientToken: myToken })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update review.');
+      setProduct(data.product);
+      setEditingReviewId(null);
+      onToast('Review updated!');
+    } catch (err) {
+      onToast(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteReview(reviewId) {
+    if (!window.confirm('Delete your review?')) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/products/${slug}/reviews/${reviewId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientToken: myToken })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not delete review.');
+      setProduct(data.product);
+      onToast('Review deleted.');
+    } catch (err) {
+      onToast(err.message);
+    }
+  }
 
   if (!product) {
     return (
@@ -120,15 +170,79 @@ export default function ProductDetailPage({ products, onAddToCart, onToast }) {
                   No reviews yet. Be the first to review this product!
                 </p>
               ) : (
-                reviews.map((rev, i) => (
-                  <div key={rev._id || i} className="review-card">
-                    <div className="review-card-top">
-                      <strong>{rev.author}</strong>
-                      <span className="review-stars">{'★'.repeat(rev.rating)}</span>
+                reviews.map((rev, i) => {
+                  const isMine = rev.clientToken && rev.clientToken === myToken;
+                  const isEditing = editingReviewId === rev._id;
+                  return (
+                    <div key={rev._id || i} className="review-card">
+                      <div className="review-card-top">
+                        <strong>{rev.author}</strong>
+                        <span className="review-stars">{'★'.repeat(rev.rating)}</span>
+                      </div>
+                      {isEditing ? (
+                        <div className="modal-form" style={{ marginTop: '8px' }}>
+                          <select
+                            value={editForm.rating}
+                            onChange={(e) => setEditForm((f) => ({ ...f, rating: Number(e.target.value) }))}
+                          >
+                            <option value={5}>5 Stars</option>
+                            <option value={4}>4 Stars</option>
+                            <option value={3}>3 Stars</option>
+                            <option value={2}>2 Stars</option>
+                            <option value={1}>1 Star</option>
+                          </select>
+                          <textarea
+                            rows={2}
+                            value={editForm.comment}
+                            onChange={(e) => setEditForm((f) => ({ ...f, comment: e.target.value }))}
+                          />
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="admin-action-btn"
+                              onClick={() => handleSaveEdit(rev._id)}
+                              disabled={submitting}
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-action-link"
+                              onClick={() => setEditingReviewId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p>{rev.comment}</p>
+                          {isMine && (
+                            <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                              <button
+                                type="button"
+                                className="admin-action-btn"
+                                onClick={() => {
+                                  setEditingReviewId(rev._id);
+                                  setEditForm({ rating: rev.rating, comment: rev.comment });
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-delete-btn"
+                                onClick={() => handleDeleteReview(rev._id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                    <p>{rev.comment}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 

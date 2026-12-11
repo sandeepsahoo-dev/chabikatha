@@ -39,6 +39,7 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
     deliveredOrders: 0
   });
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [reviewModalProduct, setReviewModalProduct] = useState(null);
   const [orderPatch, setOrderPatch] = useState({
     orderStatus: 'confirmed',
     paymentStatus: 'paid',
@@ -174,7 +175,24 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
   }
 
   if (!adminCode) {
-    return (
+    async function handleAdminDeleteReview(productSlug, reviewId) {
+    if (!window.confirm('Delete this customer review?')) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/products/${productSlug}/reviews/${reviewId}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-passcode': adminCode }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not delete review.');
+      setReviewModalProduct(data.product);
+      onToast('Customer review deleted.');
+      await onProductsChanged();
+    } catch (err) {
+      onToast(err.message);
+    }
+  }
+
+  return (
       <section className="admin-gate-section">
         <form className="admin-gate-card" onSubmit={handleLogin}>
           <h2>Admin Access</h2>
@@ -191,7 +209,48 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
             Unlock Admin
           </button>
         </form>
-      </section>
+        {reviewModalProduct && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewModalProduct(null);
+          }}
+        >
+          <div className="site-modal">
+            <div className="modal-top">
+              <h3>Reviews — {reviewModalProduct.title}</h3>
+              <button type="button" className="close-btn" onClick={() => setReviewModalProduct(null)}>
+                &times;
+              </button>
+            </div>
+            <div className="modal-body">
+              {(reviewModalProduct.reviews || []).length === 0 ? (
+                <p>No customer reviews yet for this product.</p>
+              ) : (
+                <div className="reviews-list">
+                  {reviewModalProduct.reviews.map((rev) => (
+                    <div key={rev._id} className="review-card">
+                      <div className="review-card-top">
+                        <strong>{rev.author}</strong>
+                        <span className="review-stars">{'★'.repeat(rev.rating)}</span>
+                      </div>
+                      <p style={{ marginBottom: '8px' }}>{rev.comment}</p>
+                      <button
+                        type="button"
+                        className="admin-delete-btn"
+                        onClick={() => handleAdminDeleteReview(reviewModalProduct.slug, rev._id)}
+                      >
+                        Delete Review
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
     );
   }
 
@@ -227,6 +286,23 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
       onToast(err.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleAdminDeleteReview(productSlug, reviewId) {
+    if (!window.confirm('Delete this customer review?')) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/products/${productSlug}/reviews/${reviewId}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-passcode': adminCode }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not delete review.');
+      setReviewModalProduct(data.product);
+      onToast('Customer review deleted.');
+      await onProductsChanged();
+    } catch (err) {
+      onToast(err.message);
     }
   }
 
@@ -548,10 +624,18 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
                 <div className="admin-row-info">
                   <strong>{p.title}</strong>
                   <p>
-                    ₹{p.price} · {p.category} · {(p.previewImages || []).length} preview img(s)
+                    ₹{p.price} · {p.category} · {(p.previewImages || []).length} preview img(s) ·{' '}
+                    {(p.reviews || []).length} review(s)
                   </p>
                 </div>
                 <div className="admin-row-actions">
+                  <button
+                    type="button"
+                    className="admin-action-link"
+                    onClick={() => setReviewModalProduct(p)}
+                  >
+                    Reviews
+                  </button>
                   <Link to={`/product/${p.slug}`} className="admin-action-link">
                     View
                   </Link>
@@ -567,6 +651,47 @@ export default function AdminPage({ products, onProductsChanged, onToast }) {
           </div>
         </div>
       </div>}
+      {reviewModalProduct && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewModalProduct(null);
+          }}
+        >
+          <div className="site-modal">
+            <div className="modal-top">
+              <h3>Reviews — {reviewModalProduct.title}</h3>
+              <button type="button" className="close-btn" onClick={() => setReviewModalProduct(null)}>
+                &times;
+              </button>
+            </div>
+            <div className="modal-body">
+              {(reviewModalProduct.reviews || []).length === 0 ? (
+                <p>No customer reviews yet for this product.</p>
+              ) : (
+                <div className="reviews-list">
+                  {reviewModalProduct.reviews.map((rev) => (
+                    <div key={rev._id} className="review-card">
+                      <div className="review-card-top">
+                        <strong>{rev.author}</strong>
+                        <span className="review-stars">{'★'.repeat(rev.rating)}</span>
+                      </div>
+                      <p style={{ marginBottom: '8px' }}>{rev.comment}</p>
+                      <button
+                        type="button"
+                        className="admin-delete-btn"
+                        onClick={() => handleAdminDeleteReview(reviewModalProduct.slug, rev._id)}
+                      >
+                        Delete Review
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

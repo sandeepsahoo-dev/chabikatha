@@ -125,12 +125,13 @@ export async function deleteProduct(slug) {
   return db.products.length < before;
 }
 
-export async function addProductReview(slug, { author, rating, comment }) {
+export async function addProductReview(slug, { author, rating, comment, clientToken = '' }) {
   const review = {
     _id: `rev_${Date.now()}`,
     author: author.trim(),
     rating: Math.min(5, Math.max(1, Number(rating) || 5)),
     comment: comment.trim(),
+    clientToken: String(clientToken || ''),
     createdAt: new Date().toISOString()
   };
 
@@ -146,6 +147,53 @@ export async function addProductReview(slug, { author, rating, comment }) {
   if (idx === -1) return null;
   if (!Array.isArray(db.products[idx].reviews)) db.products[idx].reviews = [];
   db.products[idx].reviews.push(review);
+  writeLocalDb(db);
+  return db.products[idx];
+}
+
+export async function updateProductReview(slug, reviewId, { rating, comment, clientToken = '', isAdmin = false }) {
+  if (useMongo) {
+    const product = await Product.findOne({ slug });
+    if (!product) return null;
+    const rev = product.reviews.id(reviewId);
+    if (!rev) return 'NOT_FOUND';
+    if (!isAdmin && (!clientToken || rev.clientToken !== clientToken)) return 'FORBIDDEN';
+    if (rating !== undefined) rev.rating = Math.min(5, Math.max(1, Number(rating) || 5));
+    if (comment !== undefined) rev.comment = comment.trim();
+    await product.save();
+    return product.toObject();
+  }
+  const db = readLocalDb();
+  const idx = db.products.findIndex((p) => p.slug === slug);
+  if (idx === -1) return null;
+  const rev = (db.products[idx].reviews || []).find((r) => String(r._id) === String(reviewId));
+  if (!rev) return 'NOT_FOUND';
+  if (!isAdmin && (!clientToken || rev.clientToken !== clientToken)) return 'FORBIDDEN';
+  if (rating !== undefined) rev.rating = Math.min(5, Math.max(1, Number(rating) || 5));
+  if (comment !== undefined) rev.comment = comment.trim();
+  writeLocalDb(db);
+  return db.products[idx];
+}
+
+export async function deleteProductReview(slug, reviewId, { clientToken = '', isAdmin = false }) {
+  if (useMongo) {
+    const product = await Product.findOne({ slug });
+    if (!product) return null;
+    const rev = product.reviews.id(reviewId);
+    if (!rev) return 'NOT_FOUND';
+    if (!isAdmin && (!clientToken || rev.clientToken !== clientToken)) return 'FORBIDDEN';
+    product.reviews.pull({ _id: reviewId });
+    await product.save();
+    return product.toObject();
+  }
+  const db = readLocalDb();
+  const idx = db.products.findIndex((p) => p.slug === slug);
+  if (idx === -1) return null;
+  const reviews = db.products[idx].reviews || [];
+  const rev = reviews.find((r) => String(r._id) === String(reviewId));
+  if (!rev) return 'NOT_FOUND';
+  if (!isAdmin && (!clientToken || rev.clientToken !== clientToken)) return 'FORBIDDEN';
+  db.products[idx].reviews = reviews.filter((r) => String(r._id) !== String(reviewId));
   writeLocalDb(db);
   return db.products[idx];
 }
