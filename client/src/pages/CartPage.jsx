@@ -5,7 +5,7 @@ function formatRs(val) {
   return `₹${val.toFixed(2)}`;
 }
 
-export default function CartPage({ cart, onUpdateQty, onRemoveItem }) {
+export default function CartPage({ cart, authUser, onUpdateQty, onRemoveItem, onRequireLoginForCheckout }) {
   const navigate = useNavigate();
   const [showPromo, setShowPromo] = useState(false);
   const [promoCode, setPromoCode] = useState('');
@@ -117,7 +117,13 @@ export default function CartPage({ cart, onUpdateQty, onRemoveItem }) {
             type="button"
             className="summary-checkout-btn"
             disabled={cart.length === 0}
-            onClick={() => navigate('/checkout')}
+            onClick={() => {
+              if (!authUser) {
+                onRequireLoginForCheckout();
+                return;
+              }
+              navigate('/checkout');
+            }}
           >
             Checkout
           </button>

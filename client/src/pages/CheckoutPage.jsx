@@ -43,6 +43,31 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
   const total = subtotal + delivery;
   const igst = total * 0.1525;
 
+  if (!authUser) {
+    return (
+      <div className="checkout-page-shell">
+        <header className="checkout-topbar">
+          <div className="checkout-brand">
+            <span className="checkout-mini-logo">ChhabiKatha</span>
+            <span className="checkout-title">CHECKOUT</span>
+          </div>
+          <Link to="/dukaan" className="checkout-continue-link">
+            Continue Browsing
+          </Link>
+        </header>
+        <section className="admin-gate-section">
+          <div className="admin-gate-card" style={{ textAlign: 'center' }}>
+            <h2>Login Required</h2>
+            <p>Please log in or register first to place your order. You will be redirected right back to checkout.</p>
+            <button type="button" className="purple-cta-btn" style={{ padding: '12px' }} onClick={onOpenAccount}>
+              Login / Register to Continue
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   function handleScreenshotChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;

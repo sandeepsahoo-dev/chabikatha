@@ -44,6 +44,7 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [modalState, setModalState] = useState(null);
   const [toast, setToast] = useState('');
+  const [redirectAfterLogin, setRedirectAfterLogin] = useState('');
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('nd_auth_token') || '');
   const [authUser, setAuthUser] = useState(() => {
     try {
@@ -59,6 +60,18 @@ export default function App() {
     setAuthToken(token);
     setAuthUser(user);
     showToast(`Welcome, ${user.name}!`);
+    if (redirectAfterLogin) {
+      const target = redirectAfterLogin;
+      setRedirectAfterLogin('');
+      setModalState(null);
+      navigate(target);
+    }
+  }
+
+  function handleRequireLoginForCheckout() {
+    setRedirectAfterLogin('/checkout');
+    setModalState({ type: 'account' });
+    showToast('Please log in first to continue to checkout!');
   }
 
   function handleLogout() {
@@ -209,7 +222,15 @@ export default function App() {
         />
         <Route
           path="/cart"
-          element={<CartPage cart={cart} onUpdateQty={handleUpdateQty} onRemoveItem={handleRemoveItem} />}
+          element={
+            <CartPage
+              cart={cart}
+              authUser={authUser}
+              onUpdateQty={handleUpdateQty}
+              onRemoveItem={handleRemoveItem}
+              onRequireLoginForCheckout={handleRequireLoginForCheckout}
+            />
+          }
         />
         <Route
           path="/checkout"
@@ -218,7 +239,7 @@ export default function App() {
               cart={cart}
               authUser={authUser}
               onOrderCreated={handleOrderCreated}
-              onOpenAccount={() => setModalState({ type: 'account' })}
+              onOpenAccount={handleRequireLoginForCheckout}
             />
           }
         />
