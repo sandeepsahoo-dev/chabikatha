@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { API_BASE } from '../apiBase.js';
 
 const POLICY_MAP = {
@@ -45,6 +45,10 @@ function formatINR(amount) {
 export default function SiteModal({
   modalState,
   products,
+  authUser,
+  authToken,
+  onLoginSuccess,
+  onLogout,
   onClose,
   onAddToCart,
   onOpenDukaan,
@@ -55,7 +59,66 @@ export default function SiteModal({
   const [lookupOrderId, setLookupOrderId] = useState('');
   const [lookupPhone, setLookupPhone] = useState('');
   const [trackedOrder, setTrackedOrder] = useState(null);
+  const [myOrders, setMyOrders] = useState([]);
   const [busy, setBusy] = useState(false);
+  const googleBtnRef = useRef(null);
+
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+
+  useEffect(() => {
+    if (modalState?.type !== 'account' || authUser || !googleClientId || !googleBtnRef.current) return;
+
+    function renderGoogleBtn() {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response) => {
+          try {
+            const res = await fetch(`${API_BASE}/api/auth/google`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ credential: response.credential })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Google login failed.');
+            onLoginSuccess(data.token, data.user);
+          } catch (err) {
+            onToast(err.message);
+          }
+        }
+      });
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 280
+      });
+    }
+
+    if (window.google?.accounts?.id) {
+      renderGoogleBtn();
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogleBtn;
+    document.body.appendChild(script);
+  }, [modalState?.type, authUser, googleClientId]);
+
+  useEffect(() => {
+    if (modalState?.type !== 'account' || !authToken) return;
+    fetch(`${API_BASE}/api/orders/my-orders`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.orders) setMyOrders(data.orders);
+      })
+      .catch(() => {});
+  }, [modalState?.type, authToken]);
 
   if (!modalState) return null;
 
@@ -300,6 +363,51 @@ export default function SiteModal({
 
           {type === 'account' && (
             <>
+              {authUser ? (
+                <div className="order-card" style={{ marginTop: 0, marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      {authUser.avatar && (
+                        <img
+                          src={authUser.avatar}
+                          alt={authUser.name}
+                          style={{ width: '38px', height: '38px', borderRadius: '50%' }}
+                        />
+                      )}
+                      <div>
+                        <strong>{authUser.name}</strong>
+                        <p style={{ margin: 0, fontSize: '12px', color: '#466184' }}>{authUser.email}</p>
+                      </div>
+                    </div>
+                    <button type="button" className="admin-delete-btn" onClick={onLogout}>
+                      Logout
+                    </button>
+                  </div>
+
+                  {myOrders.length > 0 && (
+                    <div style={{ marginTop: '12px' }}>
+                      <strong style={{ fontSize: '13px' }}>Your Orders:</strong>
+                      {myOrders.map((ord) => (
+                        <p key={ord.orderId || ord.orderNumber} style={{ margin: '4px 0 0', fontSize: '12.5px' }}>
+                          {ord.orderId || ord.orderNumber} — {ord.orderStatus || ord.status} (₹{ord.totalAmount ?? ord.total})
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid #d5e3f5' }}>
+                  <p style={{ marginTop: 0, marginBottom: '8px', fontWeight: 600 }}>Sign in with Google:</p>
+                  {googleClientId ? (
+                    <div ref={googleBtnRef} />
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '12.5px', color: '#466184' }}>
+                      Add <code>VITE_GOOGLE_CLIENT_ID</code> in your frontend environment to enable Google Sign-In.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <p style={{ marginTop: 0 }}>Track your order by entering your Order ID and registered phone number:</p>
               <form className="modal-form" onSubmit={handleLookupSubmit}>
                 <input

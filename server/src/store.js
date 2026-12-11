@@ -6,6 +6,7 @@ import WaitlistEntry from './models/WaitlistEntry.js';
 import Order from './models/Order.js';
 import ContactMessage from './models/ContactMessage.js';
 import SecretClubMember from './models/SecretClubMember.js';
+import User from './models/User.js';
 import { DEFAULT_PRODUCTS } from './seed/seedProducts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -516,6 +517,37 @@ export async function trackOrder(orderId, phone) {
     trackingNumber: order.trackingNumber || '',
     orderDate: order.createdAt
   };
+}
+
+export async function upsertGoogleUser({ name, email, googleId, avatar }) {
+  const normalized = email.trim().toLowerCase();
+  if (useMongo) {
+    return User.findOneAndUpdate(
+      { email: normalized },
+      { $set: { name, googleId, avatar } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    ).lean();
+  }
+  const db = readLocalDb();
+  if (!Array.isArray(db.users)) db.users = [];
+  const idx = db.users.findIndex((u) => u.email === normalized);
+  if (idx !== -1) {
+    db.users[idx] = { ...db.users[idx], name, googleId, avatar };
+    writeLocalDb(db);
+    return db.users[idx];
+  }
+  const user = {
+    _id: `usr_${Date.now()}`,
+    name,
+    email: normalized,
+    googleId,
+    avatar,
+    role: 'customer',
+    createdAt: new Date().toISOString()
+  };
+  db.users.push(user);
+  writeLocalDb(db);
+  return user;
 }
 
 export async function findOrdersByEmail(email) {

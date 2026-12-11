@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import Razorpay from 'razorpay';
+import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import {
   addProductReview,
   addWaitlistEntry,
@@ -27,12 +29,24 @@ import {
   updateOrderStatusAndShipping,
   updateProduct,
   updateProductReview,
-  updateWhatsAppStatus
+  updateWhatsAppStatus,
+  upsertGoogleUser
 } from '../store.js';
 import { notifyAdminNewOrder, notifyCustomerShipping } from '../services/whatsapp.js';
 import { uploadImageToCloudinary, uploadScreenshotToCloudinary, validateScreenshotDataUrl } from '../services/cloudinary.js';
 
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'Sandeep2274';
+const JWT_SECRET = process.env.JWT_SECRET || 'chhabikatha_dev_jwt_secret_change_in_prod';
+
+function getAuthUser(req) {
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  try {
+    return jwt.verify(auth.slice(7), JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
 
 function requireAdmin(req, res, next) {
   const code = req.headers['x-admin-passcode'];
@@ -511,10 +525,57 @@ router.get('/orders/track/:orderId', async (req, res, next) => {
   }
 });
 
+router.post('/auth/google', async (req, res, next) => {
+  try {
+    const googleClientId = process.env.GOOGLE_CLIENT_ID;
+    const { credential } = req.body || {};
+    if (!googleClientId) {
+      return res.status(503).json({ error: 'GOOGLE_CLIENT_ID is not configured on the server.' });
+    }
+    if (!credential) {
+      return res.status(400).json({ error: 'Google credential token is required.' });
+    }
+
+    const client = new OAuth2Client(googleClientId);
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: googleClientId
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.email) {
+      return res.status(400).json({ error: 'Google account email not found.' });
+    }
+
+    const user = await upsertGoogleUser({
+      name: payload.name || payload.email.split('@')[0],
+      email: payload.email,
+      googleId: payload.sub || '',
+      avatar: payload.picture || ''
+    });
+
+    const token = jwt.sign(
+      { id: String(user._id), email: user.email, name: user.name, role: user.role || 'customer' },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({ token, user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/auth/me', (req, res) => {
+  const decoded = getAuthUser(req);
+  if (!decoded) return res.status(401).json({ error: 'Unauthorized.' });
+  res.json({ user: decoded });
+});
+
 router.get('/orders/my-orders', async (req, res, next) => {
   try {
-    const email = String(req.query.email || '').trim();
-    if (!email) return res.status(400).json({ error: 'Email is required.' });
+    const decoded = getAuthUser(req);
+    const email = decoded?.email || String(req.query.email || '').trim();
+    if (!email) return res.status(400).json({ error: 'Authentication or email is required.' });
     const orders = await findOrdersByEmail(email);
     res.json({ orders });
   } catch (err) {

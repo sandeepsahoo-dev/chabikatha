@@ -43,6 +43,30 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [modalState, setModalState] = useState(null);
   const [toast, setToast] = useState('');
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('nd_auth_token') || '');
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nd_auth_user') || 'null');
+    } catch {
+      return null;
+    }
+  });
+
+  function handleLoginSuccess(token, user) {
+    localStorage.setItem('nd_auth_token', token);
+    localStorage.setItem('nd_auth_user', JSON.stringify(user));
+    setAuthToken(token);
+    setAuthUser(user);
+    showToast(`Welcome, ${user.name}!`);
+  }
+
+  function handleLogout() {
+    localStorage.removeItem('nd_auth_token');
+    localStorage.removeItem('nd_auth_user');
+    setAuthToken('');
+    setAuthUser(null);
+    showToast('Logged out.');
+  }
 
   const activeNav = location.pathname.startsWith('/dukaan') ? 'dukaan' : 'home';
   const isCheckoutRoute = location.pathname.startsWith('/checkout');
@@ -181,6 +205,7 @@ export default function App() {
           element={
             <CheckoutPage
               cart={cart}
+              authUser={authUser}
               onOrderCreated={handleOrderCreated}
               onOpenAccount={() => setModalState({ type: 'account' })}
             />
@@ -212,6 +237,10 @@ export default function App() {
       <SiteModal
         modalState={modalState}
         products={products}
+        authUser={authUser}
+        authToken={authToken}
+        onLoginSuccess={handleLoginSuccess}
+        onLogout={handleLogout}
         onClose={() => setModalState(null)}
         onAddToCart={handleAddToCart}
         onOpenDukaan={() => {

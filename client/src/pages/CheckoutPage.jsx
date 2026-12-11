@@ -17,11 +17,12 @@ function loadRazorpayScript() {
   });
 }
 
-export default function CheckoutPage({ cart, onOrderCreated, onOpenAccount }) {
+export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAccount }) {
+  const nameParts = (authUser?.name || '').trim().split(/\s+/);
   const [form, setForm] = useState({
-    email: '',
-    firstName: '',
-    lastName: '',
+    email: authUser?.email || '',
+    firstName: nameParts[0] || '',
+    lastName: nameParts.slice(1).join(' ') || '',
     phone: '',
     country: 'India',
     address: '',
