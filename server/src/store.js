@@ -550,6 +550,45 @@ export async function upsertGoogleUser({ name, email, googleId, avatar }) {
   return user;
 }
 
+export async function findUserByEmail(email) {
+  const normalized = email.trim().toLowerCase();
+  if (useMongo) {
+    return User.findOne({ email: normalized }).lean();
+  }
+  const db = readLocalDb();
+  return (db.users || []).find((u) => u.email === normalized) || null;
+}
+
+export async function registerManualUser({ name, email, phone, passwordHash }) {
+  const normalized = email.trim().toLowerCase();
+  if (useMongo) {
+    const created = await User.create({
+      name: name.trim(),
+      email: normalized,
+      phone: phone.trim(),
+      passwordHash,
+      role: 'customer'
+    });
+    return created.toObject();
+  }
+  const db = readLocalDb();
+  if (!Array.isArray(db.users)) db.users = [];
+  const user = {
+    _id: `usr_${Date.now()}`,
+    name: name.trim(),
+    email: normalized,
+    phone: phone.trim(),
+    passwordHash,
+    googleId: '',
+    avatar: '',
+    role: 'customer',
+    createdAt: new Date().toISOString()
+  };
+  db.users.push(user);
+  writeLocalDb(db);
+  return user;
+}
+
 export async function findOrdersByEmail(email) {
   const normalized = email.trim().toLowerCase();
   if (useMongo) {

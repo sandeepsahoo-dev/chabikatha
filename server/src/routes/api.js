@@ -13,6 +13,7 @@ import {
   deleteProduct,
   deleteProductReview,
   findOrdersByEmail,
+  findUserByEmail,
   getOrderByIdOrOrderId,
   getOrderByOrderId,
   getProductBySlug,
@@ -24,6 +25,7 @@ import {
   markOrderManualUpi,
   markOrderPaid,
   markOrderPaymentFailed,
+  registerManualUser,
   setOrderRazorpayId,
   trackOrder,
   updateOrderStatusAndShipping,
@@ -520,6 +522,94 @@ router.get('/orders/track/:orderId', async (req, res, next) => {
       return res.status(403).json({ error: 'Phone number does not match this Order ID.' });
     }
     res.json({ tracking });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, key] = stored.split(':');
+  const keyBuf = Buffer.from(key, 'hex');
+  const derived = crypto.scryptSync(password, salt, 64);
+  return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
+}
+
+router.post('/auth/register', async (req, res, next) => {
+  try {
+    const { name, email, phone, password } = req.body || {};
+    if (!name?.trim() || !email?.trim() || !phone?.trim() || !password) {
+      return res.status(400).json({ error: 'Name, email, phone number, and password are required.' });
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit phone number.' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists. Please log in.' });
+    }
+
+    const user = await registerManualUser({
+      name,
+      email,
+      phone,
+      passwordHash: hashPassword(password)
+    });
+
+    const token = jwt.sign(
+      { id: String(user._id), email: user.email, name: user.name, phone: user.phone, role: user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.status(201).json({
+      token,
+      user: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/auth/login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email?.trim() || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    const user = await findUserByEmail(email);
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const token = jwt.sign(
+      { id: String(user._id), email: user.email, name: user.name, phone: user.phone || '', role: user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone || '',
+        avatar: user.avatar || '',
+        role: user.role
+      }
+    });
   } catch (err) {
     next(err);
   }

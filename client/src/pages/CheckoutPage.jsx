@@ -23,7 +23,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
     email: authUser?.email || '',
     firstName: nameParts[0] || '',
     lastName: nameParts.slice(1).join(' ') || '',
-    phone: '',
+    phone: authUser?.phone || '',
     country: 'India',
     address: '',
     city: '',

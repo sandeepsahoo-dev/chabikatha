@@ -60,6 +60,8 @@ export default function SiteModal({
   const [lookupPhone, setLookupPhone] = useState('');
   const [trackedOrder, setTrackedOrder] = useState(null);
   const [myOrders, setMyOrders] = useState([]);
+  const [authTab, setAuthTab] = useState('login');
+  const [authForm, setAuthForm] = useState({ name: '', email: '', phone: '', password: '' });
   const [busy, setBusy] = useState(false);
   const googleBtnRef = useRef(null);
 
@@ -160,6 +162,32 @@ export default function SiteModal({
       setSecretEmail('');
       onClose();
       onToast(data.message);
+    } catch (err) {
+      onToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleManualAuthSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const endpoint = authTab === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const body =
+        authTab === 'register'
+          ? authForm
+          : { email: authForm.email, password: authForm.password };
+
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Authentication failed.');
+      setAuthForm({ name: '', email: '', phone: '', password: '' });
+      onLoginSuccess(data.token, data.user);
     } catch (err) {
       onToast(err.message);
     } finally {
@@ -397,13 +425,68 @@ export default function SiteModal({
                 </div>
               ) : (
                 <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid #d5e3f5' }}>
-                  <p style={{ marginTop: 0, marginBottom: '8px', fontWeight: 600 }}>Sign in with Google:</p>
-                  {googleClientId ? (
-                    <div ref={googleBtnRef} />
-                  ) : (
-                    <p style={{ margin: 0, fontSize: '12.5px', color: '#466184' }}>
-                      Add <code>VITE_GOOGLE_CLIENT_ID</code> in your frontend environment to enable Google Sign-In.
-                    </p>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+                    <button
+                      type="button"
+                      className={authTab === 'login' ? 'purple-cta-btn' : 'admin-action-link'}
+                      style={{ padding: '7px 14px', borderRadius: '8px' }}
+                      onClick={() => setAuthTab('login')}
+                    >
+                      Login
+                    </button>
+                    <button
+                      type="button"
+                      className={authTab === 'register' ? 'purple-cta-btn' : 'admin-action-link'}
+                      style={{ padding: '7px 14px', borderRadius: '8px' }}
+                      onClick={() => setAuthTab('register')}
+                    >
+                      Register
+                    </button>
+                  </div>
+
+                  <form className="modal-form" onSubmit={handleManualAuthSubmit} style={{ marginBottom: '12px' }}>
+                    {authTab === 'register' && (
+                      <>
+                        <input
+                          type="text"
+                          placeholder="Full Name *"
+                          value={authForm.name}
+                          onChange={(e) => setAuthForm((f) => ({ ...f, name: e.target.value }))}
+                          required
+                        />
+                        <input
+                          type="tel"
+                          placeholder="Phone Number (10 digits) *"
+                          value={authForm.phone}
+                          onChange={(e) => setAuthForm((f) => ({ ...f, phone: e.target.value }))}
+                          required
+                        />
+                      </>
+                    )}
+                    <input
+                      type="email"
+                      placeholder="Email *"
+                      value={authForm.email}
+                      onChange={(e) => setAuthForm((f) => ({ ...f, email: e.target.value }))}
+                      required
+                    />
+                    <input
+                      type="password"
+                      placeholder="Password (min 6 chars) *"
+                      value={authForm.password}
+                      onChange={(e) => setAuthForm((f) => ({ ...f, password: e.target.value }))}
+                      required
+                    />
+                    <button type="submit" className="purple-cta-btn" style={{ padding: '10px' }} disabled={busy}>
+                      {busy ? 'Please wait...' : authTab === 'register' ? 'Create Account' : 'Login'}
+                    </button>
+                  </form>
+
+                  {googleClientId && (
+                    <div>
+                      <p style={{ margin: '0 0 8px', fontSize: '12px', color: '#466184' }}>Or continue with Google:</p>
+                      <div ref={googleBtnRef} />
+                    </div>
                   )}
                 </div>
               )}
