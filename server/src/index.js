@@ -58,7 +58,8 @@ if (fs.existsSync(clientDistDir)) {
 
 app.use((err, _req, res, _next) => {
   console.error('Server error:', err);
-  res.status(500).json({ error: 'Something went wrong on our end.' });
+  const message = err?.error?.description || err?.message || 'Something went wrong on our end.';
+  res.status(err?.statusCode || 500).json({ error: message });
 });
 
 async function start() {
