@@ -25,8 +25,10 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
     lastName: nameParts.slice(1).join(' ') || '',
     phone: authUser?.phone || '',
     country: 'India',
-    address: '',
+    houseNumber: '',
+    street: '',
     city: '',
+    district: '',
     region: 'West Bengal',
     zip: '700008'
   });
@@ -85,8 +87,11 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
           customerName,
           customerEmail,
           customerPhone: form.phone.trim(),
-          shippingAddress: form.address.trim(),
+          shippingAddress: `${form.houseNumber.trim()}, ${form.street.trim()}`,
+          houseNumber: form.houseNumber.trim(),
+          street: form.street.trim(),
           city: form.city.trim(),
+          district: form.district.trim(),
           state: form.region,
           pinCode: form.zip.trim(),
           country: form.country,
@@ -205,10 +210,17 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
       <div className="checkout-grid">
         <form className="checkout-left" onSubmit={handleSubmit}>
           <div className="checkout-login-pill">
-            Have an account?{' '}
-            <button type="button" className="link-inline-btn" onClick={onOpenAccount}>
-              Log in
-            </button>
+            {authUser ? (
+              <span>Signed in as <strong>{authUser.name}</strong> ({authUser.email})</span>
+            ) : (
+              <>
+                Please{' '}
+                <button type="button" className="link-inline-btn" onClick={onOpenAccount}>
+                  Log in / Register
+                </button>{' '}
+                before placing your order.
+              </>
+            )}
           </div>
 
           <h2 className="checkout-section-h2">Customer details</h2>
@@ -271,25 +283,47 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
             </select>
           </label>
 
-          <label className="chk-field">
-            <span>Address *</span>
-            <input
-              type="text"
-              required
-              value={form.address}
-              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-            />
-          </label>
+          <div className="chk-two-col">
+            <label className="chk-field">
+              <span>House / Flat Number *</span>
+              <input
+                type="text"
+                required
+                value={form.houseNumber}
+                onChange={(e) => setForm((f) => ({ ...f, houseNumber: e.target.value }))}
+              />
+            </label>
+            <label className="chk-field">
+              <span>Street / Locality *</span>
+              <input
+                type="text"
+                required
+                value={form.street}
+                onChange={(e) => setForm((f) => ({ ...f, street: e.target.value }))}
+              />
+            </label>
+          </div>
 
-          <label className="chk-field">
-            <span>City *</span>
-            <input
-              type="text"
-              required
-              value={form.city}
-              onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-            />
-          </label>
+          <div className="chk-two-col">
+            <label className="chk-field">
+              <span>Village / City *</span>
+              <input
+                type="text"
+                required
+                value={form.city}
+                onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+              />
+            </label>
+            <label className="chk-field">
+              <span>District *</span>
+              <input
+                type="text"
+                required
+                value={form.district}
+                onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))}
+              />
+            </label>
+          </div>
 
           <label className="chk-field">
             <span>Region *</span>

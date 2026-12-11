@@ -43,11 +43,13 @@ function writeLocalDb(data) {
   fs.writeFileSync(localDataPath, JSON.stringify(data, null, 2));
 }
 
-export async function listProducts() {
+export async function listProducts({ includeDeleted = false } = {}) {
   if (useMongo) {
-    return Product.find().sort({ createdAt: -1 }).lean();
+    const query = includeDeleted ? {} : { isDeleted: { $ne: true } };
+    return Product.find(query).sort({ createdAt: -1 }).lean();
   }
-  return readLocalDb().products;
+  const all = readLocalDb().products;
+  return includeDeleted ? all : all.filter((p) => !p.isDeleted);
 }
 
 export async function getProductBySlug(slug) {
@@ -68,14 +70,18 @@ export async function createProduct(payload) {
     slug,
     title: payload.title,
     price: Number(payload.price) || 675,
+    discountPrice: Number(payload.discountPrice) || 0,
     badge: payload.badge ?? 'pre-order',
     image: payload.image || '/assets/calendar-polaroid.png',
     imagePublicId: payload.imagePublicId || '',
     previewImages: Array.isArray(payload.previewImages) ? payload.previewImages : [],
     previewImagePublicIds: Array.isArray(payload.previewImagePublicIds) ? payload.previewImagePublicIds : [],
     description: payload.description || '',
-    stock: Number(payload.stock) || 200,
+    stock: payload.stock !== undefined ? Math.max(0, Number(payload.stock)) : 200,
+    reservedStock: 0,
     category: payload.category || 'calendar',
+    status: payload.status === 'Out of Stock' ? 'Out of Stock' : 'Active',
+    isDeleted: false,
     reviews: []
   };
 
@@ -93,14 +99,17 @@ export async function updateProduct(slug, updates) {
   const clean = {
     ...(updates.title !== undefined && { title: updates.title }),
     ...(updates.price !== undefined && { price: Number(updates.price) }),
+    ...(updates.discountPrice !== undefined && { discountPrice: Number(updates.discountPrice) }),
     ...(updates.badge !== undefined && { badge: updates.badge }),
     ...(updates.image !== undefined && { image: updates.image }),
     ...(updates.imagePublicId !== undefined && { imagePublicId: updates.imagePublicId }),
     ...(updates.previewImages !== undefined && { previewImages: updates.previewImages }),
     ...(updates.previewImagePublicIds !== undefined && { previewImagePublicIds: updates.previewImagePublicIds }),
     ...(updates.description !== undefined && { description: updates.description }),
-    ...(updates.stock !== undefined && { stock: Number(updates.stock) }),
-    ...(updates.category !== undefined && { category: updates.category })
+    ...(updates.stock !== undefined && { stock: Math.max(0, Number(updates.stock)) }),
+    ...(updates.category !== undefined && { category: updates.category }),
+    ...(updates.status !== undefined && { status: updates.status }),
+    ...(updates.isDeleted !== undefined && { isDeleted: Boolean(updates.isDeleted) })
   };
 
   if (useMongo) {
@@ -225,12 +234,72 @@ export async function addWaitlistEntry({ name, email, notifyOnLaunch, preference
   return entry;
 }
 
+async function reserveStockForItems(items) {
+  const reserved = [];
+  for (const item of items) {
+    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+    if (useMongo) {
+      const updated = await Product.findOneAndUpdate(
+        {
+          slug: item.slug,
+          isDeleted: { $ne: true },
+          status: { $ne: 'Out of Stock' },
+          stock: { $gte: qty }
+        },
+        { $inc: { stock: -qty, reservedStock: qty } },
+        { new: true }
+      ).lean();
+      if (!updated) {
+        await releaseStockForItems(reserved);
+        throw new Error(`Insufficient stock or unavailable product: ${item.slug}`);
+      }
+      reserved.push({ slug: updated.slug, title: updated.title, price: Number(updated.discountPrice || updated.price), image: updated.image, qty });
+    } else {
+      const db = readLocalDb();
+      const idx = db.products.findIndex((p) => p.slug === item.slug && !p.isDeleted);
+      if (idx === -1 || db.products[idx].status === 'Out of Stock' || (db.products[idx].stock ?? 200) < qty) {
+        await releaseStockForItems(reserved);
+        throw new Error(`Insufficient stock or unavailable product: ${item.slug}`);
+      }
+      db.products[idx].stock = (db.products[idx].stock ?? 200) - qty;
+      db.products[idx].reservedStock = (db.products[idx].reservedStock ?? 0) + qty;
+      writeLocalDb(db);
+      const p = db.products[idx];
+      reserved.push({ slug: p.slug, title: p.title, price: Number(p.discountPrice || p.price), image: p.image, qty });
+    }
+  }
+  return reserved;
+}
+
+async function releaseStockForItems(items) {
+  for (const item of items) {
+    const qty = Math.max(1, Number(item.qty) || 1);
+    if (useMongo) {
+      await Product.updateOne(
+        { slug: item.slug, reservedStock: { $gte: qty } },
+        { $inc: { stock: qty, reservedStock: -qty } }
+      );
+    } else {
+      const db = readLocalDb();
+      const idx = db.products.findIndex((p) => p.slug === item.slug);
+      if (idx !== -1) {
+        db.products[idx].stock = (db.products[idx].stock ?? 0) + qty;
+        db.products[idx].reservedStock = Math.max(0, (db.products[idx].reservedStock ?? 0) - qty);
+        writeLocalDb(db);
+      }
+    }
+  }
+}
+
 export async function createOrder({
   customerName,
   customerEmail,
   customerPhone = '',
   shippingAddress,
+  houseNumber = '',
+  street = '',
   city = '',
+  district = '',
   state = '',
   pinCode = '',
   country = 'India',
@@ -252,22 +321,7 @@ export async function createOrder({
     }
   }
 
-  const products = await listProducts();
-  const productMap = new Map(products.map((p) => [p.slug, p]));
-
-  const normalizedItems = items.map((item) => {
-    const catalogItem = productMap.get(item.slug);
-    if (!catalogItem) {
-      throw new Error(`Unknown product: ${item.slug}`);
-    }
-    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
-    return {
-      slug: catalogItem.slug,
-      title: catalogItem.title,
-      price: Number(catalogItem.price),
-      qty
-    };
-  });
+  const normalizedItems = await reserveStockForItems(items);
 
   const quantity = normalizedItems.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = normalizedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -468,11 +522,13 @@ export function computeOrderStats(orders) {
     pendingPayments: orders.filter(
       (o) => o.paymentStatus === 'pending' || o.paymentStatus === 'awaiting_manual_verification'
     ).length,
+    processingOrders: orders.filter((o) => o.orderStatus === 'processing').length,
     totalRevenue: orders
       .filter((o) => o.paymentStatus === 'paid')
       .reduce((sum, o) => sum + (Number(o.totalAmount ?? o.total) || 0), 0),
     shippedOrders: orders.filter((o) => o.orderStatus === 'shipped').length,
-    deliveredOrders: orders.filter((o) => o.orderStatus === 'delivered').length
+    deliveredOrders: orders.filter((o) => o.orderStatus === 'delivered').length,
+    cancelledOrders: orders.filter((o) => o.orderStatus === 'cancelled').length
   };
 }
 

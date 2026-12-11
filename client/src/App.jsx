@@ -15,6 +15,7 @@ import CartPage from './pages/CartPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
+import MyOrdersPage from './pages/MyOrdersPage.jsx';
 
 const FALLBACK_PRODUCTS = [
   {
@@ -193,6 +194,16 @@ export default function App() {
               products={products}
               onProductsChanged={refreshProducts}
               onToast={showToast}
+            />
+          }
+        />
+        <Route
+          path="/my-orders"
+          element={
+            <MyOrdersPage
+              authUser={authUser}
+              authToken={authToken}
+              onOpenAccount={() => setModalState({ type: 'account' })}
             />
           }
         />
