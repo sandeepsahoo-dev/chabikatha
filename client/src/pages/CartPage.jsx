@@ -13,7 +13,7 @@ export default function CartPage({ cart, authUser, onUpdateQty, onRemoveItem, on
   const [note, setNote] = useState('');
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const delivery = cart.length > 0 ? 63 : 0;
+  const delivery = 0;
   const total = subtotal + delivery;
 
   return (

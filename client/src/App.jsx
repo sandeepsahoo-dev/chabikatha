@@ -34,6 +34,7 @@ export default function App() {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState(FALLBACK_PRODUCTS);
+  const [productsLoaded, setProductsLoaded] = useState(false);
   const [cart, setCart] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('nd_cart') || '[]');
@@ -94,13 +95,26 @@ export default function App() {
       const res = await fetch(`${API_BASE}/api/products`);
       if (!res.ok) return;
       const data = await res.json();
-      if (data?.products?.length) setProducts(data.products);
+      if (data?.products) {
+        setProducts(data.products);
+        setProductsLoaded(true);
+      }
     } catch {}
   }
 
   useEffect(() => {
     refreshProducts();
   }, []);
+
+  // Remove any stale/deleted products from cart once live products are loaded from DB
+  useEffect(() => {
+    if (!productsLoaded) return;
+    const activeSlugs = new Set(products.map((p) => p.slug));
+    setCart((prev) => {
+      const filtered = prev.filter((item) => activeSlugs.has(item.slug));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [productsLoaded, products]);
 
   function showToast(msg) {
     setToast(msg);

@@ -39,7 +39,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
   const idempotencyRef = useRef(`idem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const delivery = cart.length > 0 ? 63 : 0;
+  const delivery = 0;
   const total = subtotal + delivery;
   const igst = total * 0.1525;
 
@@ -117,7 +117,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
           street: form.street.trim(),
           city: form.city.trim(),
           district: form.district.trim(),
-          state: form.region,
+          state: form.district.trim() || 'India',
           pinCode: form.zip.trim(),
           country: form.country,
           items,
@@ -130,7 +130,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
         throw new Error(createData.error || 'Could not create order.');
       }
       const appOrder = createData.order;
-      const resolvedOrderId = appOrder?.orderId || appOrder?.orderNumber;
+      const resolvedOrderId = appOrder?.orderId || appOrder?.orderNumber || appOrder?._id;
       if (!resolvedOrderId) {
         throw new Error('Order created without an Order ID.');
       }
@@ -349,17 +349,6 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
               />
             </label>
           </div>
-
-          <label className="chk-field">
-            <span>Region *</span>
-            <select value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}>
-              <option value="West Bengal">West Bengal</option>
-              <option value="Maharashtra">Maharashtra</option>
-              <option value="Delhi">Delhi</option>
-              <option value="Karnataka">Karnataka</option>
-              <option value="Tamil Nadu">Tamil Nadu</option>
-            </select>
-          </label>
 
           <label className="chk-field">
             <span>Zip / Postal code *</span>

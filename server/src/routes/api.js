@@ -372,7 +372,7 @@ router.post('/payment/create-order', async (req, res, next) => {
     const targetId = orderId || orderNumber;
     if (!targetId) return res.status(400).json({ error: 'orderId is required.' });
 
-    const order = await getOrderByOrderId(targetId);
+    const order = await getOrderByIdOrOrderId(targetId);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (order.paymentStatus === 'paid') {
       return res.status(400).json({ error: 'Order is already paid.' });

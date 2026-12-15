@@ -325,7 +325,7 @@ export async function createOrder({
 
   const quantity = normalizedItems.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = normalizedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingCharge = subtotal >= 1499 ? 0 : 63;
+  const shippingCharge = 0;
   const totalAmount = subtotal + shippingCharge;
   const includesFreeColouringBook = normalizedItems.some(
     (item) => item.slug === 'calendar-2027' || item.slug === 'karma-bundle'
