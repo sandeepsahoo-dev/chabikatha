@@ -1,7 +1,8 @@
 export default function Footer({ onOpenCalendar, onOpenSection, onOpenPolicy, onSocialClick }) {
   return (
     <footer className="site-footer">
-      <div className="footer-grid">
+      <div className="footer-grid" style={{ gridTemplateColumns: '1fr' }}>
+        {/* Commented out for later: IMPORTANT LINKS & FINE TEXT
         <div className="footer-links-col">
           <div className="footer-link-group">
             <h3 className="footer-group-title">IMPORTANT LINKS:</h3>
@@ -61,50 +62,15 @@ export default function Footer({ onOpenCalendar, onOpenSection, onOpenPolicy, on
             </ul>
           </div>
         </div>
+        */}
 
         <div className="footer-mascot-col">
-          <svg
-            viewBox="0 0 180 210"
+          <img
+            src="/assets/footer-girl-pizza.jpg"
+            alt="ChhabiKatha mascot eating pizza"
             className="footer-mascot-svg"
-            role="img"
-            aria-label="ChhabiKatha chibi mascot pointing up with love"
-          >
-            <ellipse cx="92" cy="182" rx="42" ry="10" fill="#4A4A4A" />
-            <path d="M98 92 C132 104 148 134 132 162 C118 164 102 154 92 145 Z" fill="#EF6056" />
-            <text x="58" y="34" fontFamily="'Caveat', cursive" fontSize="22" fill="#8C8C8C" transform="rotate(-14 70 30)">
-              with
-            </text>
-            <path
-              d="M112 20 C112 20 104 14 105 9 C106 5.5 110 5 112 8 C114 5 118 5.5 119 9 C120 14 112 20 112 20 Z"
-              fill="#E84F4A"
-            />
-            <path d="M58 98 C45 84 42 64 41 44 C41 37 48 36 50 43 L52 54 L68 84 Z" fill="#C67E69" />
-            <path
-              d="M62 88 C52 112 52 146 66 156 L66 178 C66 184 79 184 80 176 L83 158 H99 L102 176 C103 184 116 184 116 178 L116 155 C128 144 128 110 116 88 Z"
-              fill="#D28974"
-            />
-            <path
-              d="M112 102 C126 108 130 122 116 128"
-              fill="none"
-              stroke="#D28974"
-              strokeWidth="11"
-              strokeLinecap="round"
-            />
-            <path d="M63 135 Q91 142 119 135 L116 154 Q91 164 66 154 Z" fill="#F6DC49" />
-            <circle cx="80" cy="112" r="1.8" fill="#2A160F" />
-            <circle cx="101" cy="112" r="1.8" fill="#2A160F" />
-            <path d="M84 96 L94 106 M94 96 L84 106" stroke="#E54D42" strokeWidth="2.2" strokeLinecap="round" />
-            <ellipse cx="89" cy="68" rx="28" ry="26" fill="#D68E79" />
-            <path d="M61 62 C62 39 86 32 106 42 C118 48 122 65 115 76 C104 68 90 54 61 62 Z" fill="#7D3E29" />
-            <circle cx="77" cy="68" r="2.6" fill="#1F120D" />
-            <circle cx="95" cy="68" r="2.6" fill="#1F120D" />
-            <ellipse cx="69" cy="74" rx="5" ry="3.2" fill="#F07D82" opacity="0.75" />
-            <ellipse cx="102" cy="74" rx="5" ry="3.2" fill="#F07D82" opacity="0.75" />
-            <path d="M83 73 Q86 78 90 73" fill="none" stroke="#1F120D" strokeWidth="2.1" strokeLinecap="round" />
-            <path d="M44 106 L46 112 L52 114 L46 116 L44 122 L42 116 L36 114 L42 112 Z" fill="#F4D03F" />
-            <path d="M51 124 L52 128 L56 129 L52 130 L51 134 L50 130 L46 129 L50 128 Z" fill="#F4D03F" />
-            <path d="M135 84 L137 90 L143 92 L137 94 L135 100 L133 94 L127 92 L133 90 Z" fill="#F4D03F" />
-          </svg>
+            style={{ borderRadius: '14px', width: '190px' }}
+          />
 
 
           <div className="social-row" aria-label="Social media">

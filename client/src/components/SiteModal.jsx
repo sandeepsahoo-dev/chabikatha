@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { API_BASE } from '../apiBase.js';
 
 const POLICY_MAP = {
@@ -54,6 +55,7 @@ export default function SiteModal({
   onOpenDukaan,
   onToast
 }) {
+  const navigate = useNavigate();
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [secretEmail, setSecretEmail] = useState('');
   const [lookupOrderId, setLookupOrderId] = useState('');
@@ -405,6 +407,9 @@ export default function SiteModal({
                       <div>
                         <strong>{authUser.name}</strong>
                         <p style={{ margin: 0, fontSize: '12px', color: '#466184' }}>{authUser.email}</p>
+                        {authUser.phone && (
+                          <p style={{ margin: 0, fontSize: '12px', color: '#466184' }}>{authUser.phone}</p>
+                        )}
                       </div>
                     </div>
                     <button type="button" className="admin-delete-btn" onClick={onLogout}>
@@ -412,16 +417,33 @@ export default function SiteModal({
                     </button>
                   </div>
 
-                  {myOrders.length > 0 && (
-                    <div style={{ marginTop: '12px' }}>
-                      <strong style={{ fontSize: '13px' }}>Your Orders:</strong>
-                      {myOrders.map((ord) => (
-                        <p key={ord.orderId || ord.orderNumber} style={{ margin: '4px 0 0', fontSize: '12.5px' }}>
-                          {ord.orderId || ord.orderNumber} — {ord.orderStatus || ord.status} (₹{ord.totalAmount ?? ord.total})
-                        </p>
-                      ))}
+                  <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #e1ebf7' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: '13px' }}>Your Orders ({myOrders.length})</strong>
+                      <button
+                        type="button"
+                        className="admin-action-link"
+                        onClick={() => {
+                          onClose();
+                          navigate('/my-orders');
+                        }}
+                      >
+                        View My Orders
+                      </button>
                     </div>
-                  )}
+                    {myOrders.length === 0 ? (
+                      <p style={{ margin: '6px 0 0', fontSize: '12.5px', color: '#466184' }}>
+                        No orders placed from this account yet.
+                      </p>
+                    ) : (
+                      myOrders.map((ord) => (
+                        <p key={ord.orderId || ord.orderNumber} style={{ margin: '6px 0 0', fontSize: '12.5px' }}>
+                          <strong>{ord.orderId || ord.orderNumber}</strong> — {ord.orderStatus || ord.status} (₹
+                          {ord.totalAmount ?? ord.total})
+                        </p>
+                      ))
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid #d5e3f5' }}>

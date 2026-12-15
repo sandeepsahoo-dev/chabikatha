@@ -44,47 +44,12 @@ export default function Header({
               onSelectNav('home');
             }}
           >
-            <svg viewBox="0 0 430 110" className="brand-logo-svg" role="img" aria-label="ChhabiKatha">
-              <defs>
-                <filter id="logoShadow" x="-10%" y="-10%" width="125%" height="130%">
-                  <feDropShadow dx="2" dy="4" stdDeviation="0" floodColor="#0A1D37" floodOpacity="0.95" />
-                </filter>
-              </defs>
-              <g
-                filter="url(#logoShadow)"
-                fontFamily="'Fredoka', sans-serif"
-                fontWeight="700"
-                stroke="#1E120A"
-                strokeWidth="2.6"
-                paintOrder="stroke fill"
-                strokeLinejoin="round"
-              >
-                <text x="24" y="81" fontSize="58" fill="#F25F5C" transform="rotate(-13 38 64)">C</text>
-                <text x="64" y="71" fontSize="54" fill="#FF7F50" transform="rotate(-8 78 56)">h</text>
-                <text x="100" y="64" fontSize="54" fill="#46B8E9" transform="rotate(-4 114 50)">h</text>
-                <text x="136" y="60" fontSize="50" fill="#48C774" transform="rotate(-2 150 48)">a</text>
-                <text x="169" y="59" fontSize="54" fill="#FF6B9D" transform="rotate(0 183 46)">b</text>
-                <text x="204" y="59" fontSize="52" fill="#F6D13A" transform="rotate(2 212 46)">i</text>
-                <text x="225" y="61" fontSize="58" fill="#EE5A52" transform="rotate(3 242 46)">K</text>
-                <text x="266" y="63" fontSize="50" fill="#47B5E8" transform="rotate(5 280 50)">a</text>
-                <text x="301" y="66" fontSize="54" fill="#B5D93B" transform="rotate(7 312 52)">t</text>
-                <text x="330" y="72" fontSize="54" fill="#C77DFF" transform="rotate(10 344 56)">h</text>
-                <text x="367" y="81" fontSize="50" fill="#F4667B" transform="rotate(13 381 66)">a</text>
-              </g>
-              <g fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.88">
-                <path d="M32 54 C35 48 39 45 43 44" />
-                <path d="M72 43 C73 39 74 35 76 32" />
-                <path d="M108 35 C109 31 110 27 111 24" />
-                <path d="M144 40 C148 37 152 37 155 38" />
-                <path d="M177 32 C178 28 179 25 180 22" />
-                <path d="M210 26 L211 23" />
-                <path d="M233 34 C233 30 234 26 235 23" />
-                <path d="M274 44 C278 41 282 41 285 42" />
-                <path d="M308 38 C309 34 310 30 311 27" />
-                <path d="M339 43 C340 39 341 35 343 32" />
-                <path d="M376 58 C380 56 384 56 387 57" />
-              </g>
-            </svg>
+            <img
+              src="/assets/chhabikatha-logo.jpg"
+              alt="ChhabiKatha"
+              className="brand-logo-svg"
+              style={{ mixBlendMode: 'screen', width: '840px', maxWidth: '75vw', maxHeight: '150px', objectFit: 'contain' }}
+            />
           </a>
 
           <button
