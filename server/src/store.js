@@ -136,19 +136,17 @@ export async function deleteProduct(slug) {
 }
 
 export async function addProductReview(slug, { author, rating, comment, clientToken = '' }) {
-  const review = {
-    _id: `rev_${Date.now()}`,
+  const baseReview = {
     author: author.trim(),
     rating: Math.min(5, Math.max(1, Number(rating) || 5)),
     comment: comment.trim(),
-    clientToken: String(clientToken || ''),
-    createdAt: new Date().toISOString()
+    clientToken: String(clientToken || '')
   };
 
   if (useMongo) {
     return Product.findOneAndUpdate(
       { slug },
-      { $push: { reviews: review } },
+      { $push: { reviews: baseReview } },
       { new: true }
     ).lean();
   }
@@ -156,7 +154,11 @@ export async function addProductReview(slug, { author, rating, comment, clientTo
   const idx = db.products.findIndex((p) => p.slug === slug);
   if (idx === -1) return null;
   if (!Array.isArray(db.products[idx].reviews)) db.products[idx].reviews = [];
-  db.products[idx].reviews.push(review);
+  db.products[idx].reviews.push({
+    _id: `rev_${Date.now()}`,
+    ...baseReview,
+    createdAt: new Date().toISOString()
+  });
   writeLocalDb(db);
   return db.products[idx];
 }
