@@ -34,7 +34,8 @@ import {
   updateWhatsAppStatus,
   upsertGoogleUser
 } from '../store.js';
-import { notifyAdminNewOrder, notifyCustomerShipping } from '../services/whatsapp.js';
+import { notifyCustomerShipping } from '../services/whatsapp.js';
+import { sendOrderNotification } from '../services/twilioService.js';
 import { uploadImageToCloudinary, uploadScreenshotToCloudinary, validateScreenshotDataUrl } from '../services/cloudinary.js';
 
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'Sandeep2274';
@@ -292,10 +293,11 @@ router.post('/secret-club', async (req, res, next) => {
 
 async function triggerAdminWhatsAppOnce(order) {
   if (!order || order.whatsappNotification?.adminNotified) return;
-  const result = await notifyAdminNewOrder(order);
+  const result = await sendOrderNotification(order);
   await updateWhatsAppStatus(order.orderId, {
     adminNotified: result.sent,
     ...(result.sent ? { adminNotifiedAt: new Date().toISOString() } : {}),
+    ...(result.sid ? { twilioMessageSid: result.sid } : {}),
     adminError: result.error || ''
   });
 }
@@ -722,6 +724,27 @@ router.patch('/admin/orders/:id/status', requireAdmin, async (req, res, next) =>
   } catch (err) {
     next(err);
   }
+});
+
+router.post('/admin/whatsapp/test', requireAdmin, async (_req, res) => {
+  const sampleOrder = {
+    orderId: 'ORD-TEST1',
+    customerName: 'Test Customer',
+    customerPhone: '9876543210',
+    items: [{ title: '2027 ChhabiKatha Calendar', qty: 1 }],
+    quantity: 1,
+    productPrice: 499,
+    shippingCharge: 0,
+    totalAmount: 499,
+    razorpayPaymentId: 'pay_test_123456',
+    paymentStatus: 'paid',
+    shippingAddress: '123 Test Street',
+    city: 'Bhubaneswar',
+    state: 'Odisha',
+    pinCode: '751001'
+  };
+  const result = await sendOrderNotification(sampleOrder);
+  res.status(result.sent ? 200 : 502).json(result);
 });
 
 export default router;

@@ -16,6 +16,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.9.5",
     "neha-doodles-mern": "file:..",
-    "razorpay": "^2.9.8"
+    "razorpay": "^2.9.8",
+    "twilio": "^6.4.0"
   }
 }

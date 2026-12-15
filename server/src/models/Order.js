@@ -60,6 +60,7 @@ const orderSchema = new mongoose.Schema(
       adminNotified: { type: Boolean, default: false },
       adminNotifiedAt: { type: Date },
       adminError: { type: String, default: '' },
+      twilioMessageSid: { type: String, default: '' },
       customerNotified: { type: Boolean, default: false },
       shippingNotified: { type: Boolean, default: false }
     }
