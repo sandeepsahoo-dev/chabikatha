@@ -6,6 +6,16 @@ function formatRs(val) {
   return `₹${val.toFixed(2)}`;
 }
 
+async function safeJson(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: `Server returned status ${res.status}` };
+  }
+}
+
 function loadRazorpayScript() {
   return new Promise((resolve) => {
     if (window.Razorpay) return resolve(true);
@@ -125,11 +135,11 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
           idempotencyKey: idempotencyRef.current
         })
       });
-      const createData = await createRes.json();
+      const createData = await safeJson(createRes);
       if (!createRes.ok) {
         throw new Error(createData.error || 'Could not create order.');
       }
-      const appOrder = createData.order;
+      const appOrder = createData.order?.order || createData.order;
       const resolvedOrderId = appOrder?.orderId || appOrder?.orderNumber || appOrder?._id;
       if (!resolvedOrderId) {
         throw new Error('Order created without an Order ID.');
@@ -145,7 +155,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
             screenshotDataUrl
           })
         });
-        const upiData = await upiRes.json();
+        const upiData = await safeJson(upiRes);
         if (!upiRes.ok) {
           throw new Error(upiData.error || 'Could not upload payment screenshot.');
         }
@@ -164,7 +174,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: resolvedOrderId })
       });
-      const rzpOrderData = await rzpOrderRes.json();
+      const rzpOrderData = await safeJson(rzpOrderRes);
       if (!rzpOrderRes.ok) {
         throw new Error(rzpOrderData.error || 'Could not initiate Razorpay order.');
       }
@@ -192,7 +202,7 @@ export default function CheckoutPage({ cart, authUser, onOrderCreated, onOpenAcc
                 ...response
               })
             });
-            const verifyData = await verifyRes.json();
+            const verifyData = await safeJson(verifyRes);
             if (!verifyRes.ok) {
               throw new Error(verifyData.error || 'Payment verification failed.');
             }
