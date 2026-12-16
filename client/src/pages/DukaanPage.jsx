@@ -1,6 +1,23 @@
 import { Link } from 'react-router-dom';
 
-export default function DukaanPage({ products, onAddToCart }) {
+export default function DukaanPage({ products, loading, onAddToCart }) {
+  if (loading) {
+    return (
+      <section className="dukaan-page-section" aria-busy="true" aria-label="Loading products">
+        <div className="dukaan-page-grid">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="dukaan-shot-card">
+              <div className="shimmer-box shimmer-img" />
+              <div className="shimmer-box shimmer-title" />
+              <div className="shimmer-box shimmer-price" />
+              <div className="shimmer-box shimmer-btn" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="dukaan-page-section">
       <div className="dukaan-page-grid">

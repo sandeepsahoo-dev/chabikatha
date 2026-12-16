@@ -17,23 +17,11 @@ import AdminPage from './pages/AdminPage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import MyOrdersPage from './pages/MyOrdersPage.jsx';
 
-const FALLBACK_PRODUCTS = [
-  {
-    slug: 'calendar-2027',
-    title: '2027 ChhabiKatha Calendar (pre-order)',
-    price: 675,
-    badge: 'pre-order',
-    image: '/assets/calendar-polaroid.png',
-    description:
-      'Spiral-bound 2027 desk calendar filled with 12 months of cozy doodles, Minty chaos, and good karma.'
-  }
-];
-
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [products, setProducts] = useState(FALLBACK_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [cart, setCart] = useState(() => {
     try {
@@ -203,7 +191,10 @@ export default function App() {
             </main>
           }
         />
-        <Route path="/dukaan" element={<DukaanPage products={products} onAddToCart={handleAddToCart} />} />
+        <Route
+          path="/dukaan"
+          element={<DukaanPage products={products} loading={!productsLoaded} onAddToCart={handleAddToCart} />}
+        />
         <Route
           path="/product/:slug"
           element={
