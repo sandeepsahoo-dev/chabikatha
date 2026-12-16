@@ -11,12 +11,16 @@ function ensureWhatsAppPrefix(num) {
 
 export function formatTwilioOrderMessage(order) {
   const productNames = (order.items || []).map((i) => `${i.title} (x${i.qty})`).join(', ');
+  const fullAddress = [order.shippingAddress, order.city, order.district, order.state, order.pinCode]
+    .filter(Boolean)
+    .join(', ');
   return [
     'NEW ORDER RECEIVED!',
     '',
     `Order ID: ${order.orderId}`,
     `Customer Name: ${order.customerName}`,
-    `Customer Mobile: ${order.customerPhone || 'N/A'}`,
+    `Customer Mobile: ${order.customerPhone || order.phone || 'N/A'}`,
+    `Customer Email: ${order.customerEmail || 'N/A'}`,
     `Product Name: ${productNames}`,
     `Quantity: ${order.quantity}`,
     `Product Price: ₹${order.productPrice}`,
@@ -24,7 +28,7 @@ export function formatTwilioOrderMessage(order) {
     `Total Amount: ₹${order.totalAmount}`,
     `Payment Status: ${String(order.paymentStatus).toUpperCase()}`,
     `Razorpay Payment ID: ${order.razorpayPaymentId || order.paymentId || 'N/A'}`,
-    `Address: ${order.shippingAddress}, ${order.city}, ${order.state} - ${order.pinCode}`
+    `Address: ${fullAddress || 'N/A'}`
   ].join('\n');
 }
 
