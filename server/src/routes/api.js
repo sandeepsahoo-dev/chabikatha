@@ -228,24 +228,6 @@ router.post('/waitlist', async (req, res, next) => {
   }
 });
 
-router.post('/orders', async (req, res, next) => {
-  try {
-    const { customerName, customerEmail, shippingAddress, items } = req.body || {};
-    if (!customerName || !customerEmail || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        error: 'Please provide your name, email, and at least one item.'
-      });
-    }
-    const order = await createOrder({ customerName, customerEmail, shippingAddress, items });
-    res.status(201).json({ order });
-  } catch (err) {
-    if (err.message?.startsWith('Unknown product')) {
-      return res.status(400).json({ error: err.message });
-    }
-    next(err);
-  }
-});
-
 router.get('/orders/lookup', async (req, res, next) => {
   try {
     const email = String(req.query.email || '').trim();
